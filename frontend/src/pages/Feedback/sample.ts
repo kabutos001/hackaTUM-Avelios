@@ -1,8 +1,8 @@
 import { SAMPLE_ID } from './constants';
 import type { ReportData } from './types';
 
-// ponytail: a fixture, so the report blocks the backend cannot fill yet can be
-// seen at /session/sample/feedback. Delete once the feedback call returns them.
+// ponytail: a fixture, so the whole report can be looked at without doing an
+// interview first (/session/sample/feedback). Delete once the look is settled.
 
 const START = Date.parse('2026-11-28T14:08:00Z');
 const at = (seconds: number) => new Date(START + seconds * 1000).toISOString();

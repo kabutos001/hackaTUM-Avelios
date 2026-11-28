@@ -26,8 +26,8 @@ The screens are described in [frontend-overhaul.md](frontend-overhaul.md): a dar
 desktop-first layout with the patient on a stage next to the transcript, and a report
 screen. Each page renders the shared `TopBar` itself.
 
-During the conversation only the live voice model runs. The feedback is one separate
-model call after the conversation. There is no login; sessions have no owner.
+During the conversation only the live voice model runs. The feedback is two text-model
+calls, run side by side, after the conversation. There is no login; sessions have no owner.
 
 ## Repository structure
 
@@ -42,11 +42,11 @@ model call after the conversation. There is no login; sessions have no owner.
 │   ├── app/
 │   │   ├── patients/*.json       # One file per patient (see patients.md)
 │   │   ├── prompts/roleplay.md   # Rules every patient follows
-│   │   ├── prompts/feedback.md   # Instructions for the feedback call
+│   │   ├── prompts/feedback_*.md # Instructions for the two feedback calls
 │   │   ├── roleplay/patients.py  # Loads patients, builds the system prompt
 │   │   ├── roleplay/live.py      # One WebSocket ↔ one Gemini Live session
 │   │   ├── roleplay/openai_live.py # The same over OpenAI Realtime
-│   │   ├── roleplay/feedback.py  # The feedback call
+│   │   ├── roleplay/feedback.py  # The feedback calls and the report built from them
 │   │   ├── roleplay/store.py     # Messages and feedback rows
 │   │   ├── routers/              # HTTP and WebSocket endpoints only
 │   │   └── genai_utils.py        # Text-model helpers (schema-constrained JSON)
@@ -171,17 +171,34 @@ it to reset) and shown on every line.
 
 ## Feedback
 
-`roleplay/feedback.py` makes one text-model call with the patient's facts, the
-transcript and the suspected diagnosis. The model decides which facts came out, whether
-the diagnosis fits, and how the conversation was conducted. Which facts were missed is
-computed in code from the patient file. The result is stored in
-`training_session_reports`.
+`roleplay/feedback.py` makes two text-model calls at the same time and builds the report
+from them. The wait is the slower call, about 6 s.
 
-The report screen can show more than this call returns: open-question and cue counts, a
-checklist such as SOCRATES, a "try this question" per missed fact, a best moment and a
-timeline. Those are optional fields of `Feedback` in `frontend/src/types/api.ts`; a block
-appears when its field is in the payload. Which calls produce them is not decided yet
-([frontend-overhaul.md](frontend-overhaul.md)).
+| Call        | Prompt                        | Gets                                                                   | Decides                                                                                                                                  |
+| ----------- | ----------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Case**    | `prompts/feedback_case.md`    | The facts, the diagnosis, the suspected diagnosis, the transcript      | Which facts came out; whether the diagnosis fits; for each missed fact how it slipped past and a question to try; the SOCRATES checklist |
+| **Conduct** | `prompts/feedback_conduct.md` | The facts the patient holds back (to recognise a hint), the transcript | What went well and what to improve; each question open or closed; the cues and whether each was followed up; the best moment; the phases |
+
+The models only judge. The transcript they get has numbered turns, and they point at a
+moment by its number. Everything else is computed in code (`build_payload`), so the
+report cannot contradict the case or itself:
+
+- **Missed facts**: every fact of the patient file the case call did not mark as found.
+- **Counts**: open questions out of all questions, and cues followed up out of all cues,
+  are counted from the per-turn verdicts.
+- **Times**: a turn's time is when it was saved, counted from the start of the session.
+  An exchange is saved when the patient's reply ends, so a question and its answer share
+  one time, and times are those of the end of an exchange. Phases are laid end to end
+  from 0.
+
+A block with nothing to show is left out of the payload, and the report screen draws a
+block only when its field is present; reports stored before the second call existed
+simply show fewer blocks. If either call fails twice, the endpoint returns an error and
+nothing is stored. The result is stored in `training_session_reports`; `raw_response`
+holds both raw outputs.
+
+The checklist is always SOCRATES (`CHECKLIST` in `feedback.py`): every current case is a
+pain case.
 
 ## Data model
 

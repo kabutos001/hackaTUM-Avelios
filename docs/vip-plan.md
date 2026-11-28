@@ -36,7 +36,7 @@ Last updated 2026-11-28.
 - Patients as data files, each with their own voice. Two sample patients with the same
   disease ([patients.md](patients.md) explains the format).
 - Hands-free conversation with interruptions, with push-to-talk and typing as fallbacks.
-- One feedback call after the conversation.
+- The interview report after the conversation, from two feedback calls.
 - The app is reachable from a phone through a single HTTPS tunnel.
 - A terminal interview tool and a WebSocket edge-case suite for testing.
 
@@ -46,7 +46,7 @@ Last updated 2026-11-28.
 | ------------------------------------------------ | --------------------------------------------- |
 | Typed or push-to-talk turn → first audio         | 0.5–0.9 s, steady over a 20-turn conversation |
 | Hands-free: student stops speaking → first audio | about 1.05 s                                  |
-| Feedback after the conversation                  | about 4 s                                     |
+| Feedback after the conversation                  | about 6 s (two calls side by side)            |
 
 **Not done yet:**
 
@@ -71,7 +71,8 @@ the student finishing a sentence and the patient starting to answer.
   student are left to the model, guided by the personality.
 - Selective disclosure and reactions to empathy are prompt instructions, not code.
 
-**After the conversation, one feedback call.** It gets the patient's facts, the
+**After the conversation, the feedback.** Two calls, one on the case and one on the
+conduct ([ARCHITECTURE.md](ARCHITECTURE.md)). It gets the patient's facts, the
 transcript and the student's suspected diagnosis, and returns what the student found
 out, what they missed and how the conversation was conducted.
 

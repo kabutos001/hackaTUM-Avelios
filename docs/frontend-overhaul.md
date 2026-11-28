@@ -1,7 +1,7 @@
 # Frontend overhaul
 
-Status: **built for the desktop browser.** Two things are open: the model calls behind the
-extra report blocks, and the phone layouts.
+Status: **built for the desktop browser**, report data included. The phone layouts are
+open.
 
 The look follows the three-screen mockup (`VIP – Virtual Interview Patient mockups.pdf`):
 a dark navy app with a mint accent, a patient picker, an interview screen with the patient
@@ -61,7 +61,8 @@ report".
 
 ## The report and its data
 
-Blocks filled from what the feedback call returns today:
+The report is filled by two feedback calls ([ARCHITECTURE.md](ARCHITECTURE.md)). Blocks
+from the base fields, which every stored report has:
 
 | Block                  | From                                                      |
 | ---------------------- | --------------------------------------------------------- |
@@ -72,33 +73,31 @@ Blocks filled from what the feedback call returns today:
 | What you uncovered     | `found`, with "What went well" (`wentWell`) under it      |
 | What you missed        | `missed`, key facts first                                 |
 | Things for next time   | `toImprove`                                               |
-| Duration and date      | First and last saved message                              |
+| Duration and date      | Session start to the last saved message                   |
 | Download transcript    | Saved messages, built into a text file in the browser     |
 | Interview again        | A new session with the same patient and provider          |
 
-Blocks that are built and wired but have no data yet. Each is an optional field of
-`Feedback` in `frontend/src/types/api.ts`, and the block appears as soon as the field is
-in the stored payload:
+Blocks from optional fields of `Feedback` (`frontend/src/types/api.ts`). The backend
+leaves a field out when there is nothing to show, and reports stored before 2026-11-28
+do not have them; the block is then not drawn:
 
-| Block                              | Field                                         |
-| ---------------------------------- | --------------------------------------------- |
-| Open questions, e.g. 6 / 14        | `openQuestions` (`count`, `total`, `comment`) |
-| Cues followed up, e.g. 1 / 3       | `cuesFollowedUp` (same shape)                 |
-| Checklist strip, e.g. SOCRATES     | `checklist` (`title`, `items` with a status)  |
-| "Try: …" question per missed fact  | `missed[].note`, `missed[].tryQuestion`       |
-| Best moment                        | `bestMoment` (`atSeconds`, `text`)            |
-| Conversation timeline with markers | `timeline` (`phases`, `markers`, `comment`)   |
+| Block                              | Field                                         | Comes from                                    |
+| ---------------------------------- | --------------------------------------------- | --------------------------------------------- |
+| Open questions, e.g. 6 / 14        | `openQuestions` (`count`, `total`, `comment`) | Conduct call; counted in code                 |
+| Cues followed up, e.g. 1 / 3       | `cuesFollowedUp` (same shape)                 | Conduct call; counted in code                 |
+| Checklist strip (SOCRATES)         | `checklist` (`title`, `items` with a status)  | Case call                                     |
+| "Try: …" question per missed fact  | `missed[].note`, `missed[].tryQuestion`       | Case call; "Hinted at 00:34" appended in code |
+| Best moment                        | `bestMoment` (`atSeconds`, `text`)            | Conduct call; time from the saved turn        |
+| Conversation timeline with markers | `timeline` (`phases`, `markers`, `comment`)   | Conduct call; times from the saved turns      |
 
-To see all of them filled, open `/session/sample/feedback`. It renders the fixture in
-`pages/Feedback/sample.ts` (Werner from the mockup) and calls no API. Delete the fixture
-once the backend returns the fields.
+`/session/sample/feedback` renders the fixture in `pages/Feedback/sample.ts` (Werner from
+the mockup) and calls no API, so the whole report can be looked at without doing an
+interview. Delete the fixture once the look is settled.
 
 ## Next
 
-1. **Decide how the report calls are structured**, then fill the fields above. Open
-   points:
-   - one larger call or several in parallel;
-   - the timeline, the best moment and "hinted at 00:34" need timestamps, and the
-     transcript handed to the feedback model has none today (the messages table does);
-   - whether the checklist is always SOCRATES or depends on the case.
-2. **Phone layouts** for the four screens.
+1. **Prompt pass on the report.** Checked once on each provider with a short made-up
+   conversation. Gemini followed the prompts. OpenAI's `gpt-4.1-mini` still wrote "(turn
+   2)" into a few sentences and gave a "Try" question for only some of the missed facts.
+2. **A checklist per case**, once a case is not about pain.
+3. **Phone layouts** for the four screens.

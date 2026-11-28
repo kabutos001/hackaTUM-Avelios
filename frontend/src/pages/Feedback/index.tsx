@@ -100,7 +100,7 @@ export default function Feedback() {
             Interview report<span className="text-vip-mint"> · {patientName}</span>
           </>
         }
-        right={interviewSpan(messages)}
+        right={interviewSpan(session.createdAt, messages)}
       />
       <main className="min-h-0 flex-1 overflow-auto">
         <div className="mx-auto flex max-w-7xl flex-col gap-5 px-8 py-10">

@@ -100,8 +100,8 @@ export interface Feedback {
   wentWell: string[];
   toImprove: string[];
 
-  // The backend does not produce the fields below yet (docs/frontend-overhaul.md).
-  // Each block of the report shows only when its field is present.
+  // Left out by the backend when there is nothing to show (and absent from
+  // reports stored before 2026-11-28). A block shows only when its field is present.
   openQuestions?: FeedbackTally;
   cuesFollowedUp?: FeedbackTally;
   /** A structured scheme the history is checked against, e.g. SOCRATES. */

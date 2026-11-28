@@ -179,7 +179,7 @@ async def create_feedback(
 
     try:
         payload, raw = await generate_feedback(
-            patient, conversation, suspected, session.provider
+            patient, conversation, suspected, session.provider, session.created_at
         )
     except Exception as exc:
         logger.error("[feedback] generation failed: %s", exc)

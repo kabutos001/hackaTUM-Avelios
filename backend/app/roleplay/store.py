@@ -75,11 +75,16 @@ def persist_rows(
 
 
 def load_conversation_history(training_session_id: str) -> list[dict]:
-    """Reload the persona-facing turn history for a session."""
+    """Reload the turn history for a session: ``role``, ``text`` and ``at``
+    (when the turn was saved, which the report uses to place it in time)."""
     db: Session = SessionLocal()
     try:
         rows = (
-            db.query(TrainingSessionMessage.role, TrainingSessionMessage.text)
+            db.query(
+                TrainingSessionMessage.role,
+                TrainingSessionMessage.text,
+                TrainingSessionMessage.created_at,
+            )
             .filter(
                 TrainingSessionMessage.training_session_id == training_session_id,
                 TrainingSessionMessage.role.in_(("user", "ai")),
@@ -90,7 +95,9 @@ def load_conversation_history(training_session_id: str) -> list[dict]:
             )
             .all()
         )
-        return [{"role": role, "text": text} for role, text in rows if text]
+        return [
+            {"role": role, "text": text, "at": at} for role, text, at in rows if text
+        ]
     except Exception as exc:
         logger.warning(
             "[roleplay:%s] Failed to load conversation history: %s",

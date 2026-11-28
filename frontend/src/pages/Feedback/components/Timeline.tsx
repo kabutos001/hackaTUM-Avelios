@@ -25,16 +25,16 @@ export default function Timeline({ timeline, className }: TimelineProps) {
       <svg className="mt-4 h-16 w-full" role="img" aria-label="Timeline of the conversation">
         {timeline.markers.map((marker, i) => (
           <MarkerLabel
-            key={marker.atSeconds}
+            key={i}
             marker={marker}
             x={percent(marker.atSeconds)}
             y={MARKER_ROWS[i % MARKER_ROWS.length]}
             flip={marker.atSeconds / end > FLIP_AT}
           />
         ))}
-        {timeline.phases.map((phase) => (
+        {timeline.phases.map((phase, i) => (
           <rect
-            key={phase.label}
+            key={i}
             x={percent(phase.startSeconds)}
             y={BAR_Y}
             width={percent(phase.endSeconds - phase.startSeconds)}
@@ -46,8 +46,8 @@ export default function Timeline({ timeline, className }: TimelineProps) {
         ))}
       </svg>
       <ul className="text-vip-muted mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-        {timeline.phases.map((phase) => (
-          <PhaseLegend key={phase.label} phase={phase} />
+        {timeline.phases.map((phase, i) => (
+          <PhaseLegend key={i} phase={phase} />
         ))}
       </ul>
       <p className="mt-5 text-sm leading-relaxed">{timeline.comment}</p>
