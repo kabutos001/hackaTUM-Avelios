@@ -12,6 +12,9 @@ provider hooks differ. Two things the Live API does for us have to be done here:
 
 One thing is done here that the Gemini version does not do: a push-to-talk
 recording with no speech in it gets no reply (see ``_close_spoken_turn``).
+
+A patient with an ElevenLabs voice (``tts_voice``) has Realtime reply in text
+only; the finished reply is then spoken by ElevenLabs (see ``_speak``).
 """
 
 import asyncio
@@ -20,6 +23,7 @@ import logging
 import time
 from array import array
 
+import httpx
 from openai import AsyncOpenAI
 
 from .. import costs
@@ -40,6 +44,9 @@ REALTIME_SAMPLE_RATE = 24000
 # The input transcript arrives separately from the reply and can lag it. How
 # long to wait for it, after the reply finished playing, before saving the turn.
 _TRANSCRIPT_GRACE_S = 3.0
+
+ELEVENLABS_MODEL = "eleven_flash_v2_5"
+_ELEVENLABS_TTS_URL = "https://api.elevenlabs.io/v1/text-to-speech/{}/stream"
 
 # Push-to-talk. Realtime's voice detection runs there too, but only to say
 # whether the student spoke: the tap still decides where the turn ends.
@@ -93,6 +100,12 @@ class OpenAIRoleplay(LiveRoleplay):
     # Estimated USD spent by this conversation, across reconnects.
     cost_usd = 0.0
 
+    def __init__(self, *args, tts_voice: str | None = None, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        # An ElevenLabs voice ID. Set: Realtime writes the reply, ElevenLabs
+        # speaks it. None: Realtime speaks with ``voice``.
+        self.tts_voice = tts_voice
+
     async def run(self) -> None:
         await super().run()
         logger.info(
@@ -125,7 +138,7 @@ class OpenAIRoleplay(LiveRoleplay):
         return {
             "type": "realtime",
             "instructions": "\n\n".join(p.text or "" for p in parts),
-            "output_modalities": ["audio"],
+            "output_modalities": ["text"] if self.tts_voice else ["audio"],
             "audio": {
                 "input": {
                     "format": audio_format,
@@ -143,6 +156,8 @@ class OpenAIRoleplay(LiveRoleplay):
         self.finish_task: asyncio.Task | None = None
         self.resample = Resampler(INPUT_SAMPLE_RATE, REALTIME_SAMPLE_RATE)
         self.response_active = False
+        # True while ElevenLabs is being asked for, and streaming, the reply.
+        self.speaking = False
         # The reply being cut off was already recorded; its response.done
         # (status "cancelled") must not record it again.
         self.drop_next_done = False
@@ -242,14 +257,11 @@ class OpenAIRoleplay(LiveRoleplay):
             if kind == "response.created":
                 self.response_active = True
             elif kind == "response.output_audio.delta":
-                pcm = base64.b64decode(event.delta)
-                start = max(self.playback_until, time.monotonic())
-                self.playback_until = start + len(pcm) / (2 * REALTIME_SAMPLE_RATE)
-                try:
-                    await self.websocket.send_bytes(pcm)
-                except Exception:
-                    pass
-            elif kind == "response.output_audio_transcript.delta":
+                await self._play(base64.b64decode(event.delta))
+            elif kind in (
+                "response.output_audio_transcript.delta",
+                "response.output_text.delta",
+            ):
                 self.output_buffer += event.delta
                 await self._send({"ai_text_chunk": self.output_buffer})
             elif kind == "input_audio_buffer.committed":
@@ -283,7 +295,9 @@ class OpenAIRoleplay(LiveRoleplay):
                 self.speech_idle.clear()
                 # Push-to-talk has no talking over the patient.
                 if self.hands_free and (
-                    self.response_active or time.monotonic() < self.playback_until
+                    self.response_active
+                    or self.speaking
+                    or time.monotonic() < self.playback_until
                 ):
                     await self._interrupt()
             elif kind == "input_audio_buffer.speech_stopped":
@@ -313,7 +327,44 @@ class OpenAIRoleplay(LiveRoleplay):
                     "[roleplay:%s] Realtime error: %s", self.tag, event.error
                 )
 
+    async def _play(self, pcm: bytes) -> None:
+        start = max(self.playback_until, time.monotonic())
+        self.playback_until = start + len(pcm) / (2 * REALTIME_SAMPLE_RATE)
+        try:
+            await self.websocket.send_bytes(pcm)
+        except Exception:
+            pass
+
+    async def _speak(self, text: str) -> None:
+        """Have ElevenLabs say ``text`` and relay the audio as it arrives."""
+        # ponytail: one request for the whole reply, so the first sound waits
+        # for the last word to be written. Send sentence by sentence (or use
+        # ElevenLabs' input-streaming socket) if long replies start too late.
+        self.speaking = True
+        try:
+            async with (
+                httpx.AsyncClient(timeout=30) as http,
+                http.stream(
+                    "POST",
+                    _ELEVENLABS_TTS_URL.format(self.tts_voice),
+                    params={"output_format": f"pcm_{REALTIME_SAMPLE_RATE}"},
+                    headers={"xi-api-key": settings.elevenlabs_api_key},
+                    json={"text": text, "model_id": ELEVENLABS_MODEL},
+                ) as response,
+            ):
+                response.raise_for_status()
+                # 100 ms a chunk; whole samples only.
+                async for chunk in response.aiter_bytes(REALTIME_SAMPLE_RATE // 5):
+                    await self._play(chunk[: len(chunk) & ~1])
+        except httpx.HTTPError as exc:
+            # The reply is still on screen as text, and the turn completes.
+            logger.warning("[roleplay:%s] ElevenLabs failed: %s", self.tag, exc)
+        finally:
+            self.speaking = False
+
     async def _finish_after_playback(self) -> None:
+        if self.tts_voice and self.output_buffer.strip():
+            await self._speak(self.output_buffer)
         await asyncio.sleep(max(0.0, self.playback_until - time.monotonic()))
         deadline = time.monotonic() + _TRANSCRIPT_GRACE_S
         while self.untranscribed and time.monotonic() < deadline:

@@ -130,6 +130,33 @@ def test_speech_during_playback_interrupts_once(monkeypatch):
     assert [m.get("type") for m in rp.websocket.sent].count("interrupted") == 1
 
 
+def test_an_elevenlabs_voice_speaks_the_written_reply(monkeypatch):
+    rp = _roleplay(monkeypatch)
+    rp.tts_voice = "voice-id"
+    assert rp._session_config()["output_modalities"] == ["text"]
+    spoken = []
+
+    async def speak(text):
+        spoken.append(text)
+        await rp._play(b"\0\0" * 240)
+
+    rp._speak = speak
+    events = [
+        NS(type="response.created"),
+        NS(type="response.output_text.delta", delta="A bit."),
+        _done(),
+    ]
+
+    async def go():
+        await rp._relay(_Session(events))
+        await rp.finish_task
+
+    asyncio.run(go())
+    assert spoken == ["A bit."]
+    assert rp.websocket.audio == 480
+    assert rp.conversation == [{"role": "ai", "text": "A bit."}]
+
+
 def _statuses(rp) -> list[str]:
     return [m["status"] for m in rp.websocket.sent if "status" in m]
 

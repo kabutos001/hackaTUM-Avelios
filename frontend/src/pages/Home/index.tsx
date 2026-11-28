@@ -5,6 +5,7 @@ import { createTrainingSession, getPatients } from '../../api/training-sessions'
 import FeatherIcon from '../../components/FeatherIcon';
 import TopBar from '../../components/TopBar';
 import type { PatientCard, Provider } from '../../types/api';
+import CreateCaseTile from './components/CreateCaseTile';
 import PatientTile from './components/PatientTile';
 import ProviderToggle from './components/ProviderToggle';
 
@@ -13,7 +14,7 @@ export default function Home() {
   const [patients, setPatients] = useState<PatientCard[] | null>(null);
   const [startingId, setStartingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [provider, setProvider] = useState<Provider>('gemini');
+  const [provider, setProvider] = useState<Provider>('openai');
 
   useEffect(() => {
     getPatients()
@@ -75,6 +76,7 @@ export default function Home() {
                 onStart={() => void handleStart(patient.id)}
               />
             ))}
+            {patients && <CreateCaseTile />}
           </div>
         </div>
       </main>

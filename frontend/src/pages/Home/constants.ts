@@ -1,8 +1,8 @@
 import type { Difficulty, Provider } from '../../types/api';
 
 export const PROVIDERS: { id: Provider; label: string }[] = [
-  { id: 'gemini', label: 'Gemini' },
   { id: 'openai', label: 'OpenAI' },
+  { id: 'gemini', label: 'Gemini' },
 ];
 
 export const DIFFICULTY_STEPS = 3;

@@ -31,6 +31,7 @@ class Settings:
         self.app_env = os.getenv("APP_ENV")
         self.gemini_api_key = os.getenv("GEMINI_API_KEY", "")
         self.openai_api_key = os.getenv("OPENAI_API_KEY", "")
+        self.elevenlabs_api_key = os.getenv("ELEVENLABS_API_KEY", "")
         self.prompts_dir = Path(os.getenv("PROMPTS_DIR", str(_DEFAULT_PROMPTS_DIR)))
         self.patients_dir = Path(os.getenv("PATIENTS_DIR", str(_DEFAULT_PATIENTS_DIR)))
 

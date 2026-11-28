@@ -47,6 +47,9 @@ class Patient(BaseModel):
     voice: str
     # An OpenAI Realtime voice name, e.g. "cedar".
     openai_voice: str = "marin"
+    # Optional ElevenLabs voice ID. On OpenAI sessions, with ELEVENLABS_API_KEY
+    # set, the patient speaks with this voice instead of ``openai_voice``.
+    elevenlabs_voice: str | None = None
     personality: str
     facts: list[Fact]
     # Never shown to the patient model; used only for feedback.

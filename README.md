@@ -8,7 +8,7 @@ feedback on what you found, what you missed and how you conducted the conversati
 
 - How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - How to write a patient: [docs/patients.md](docs/patients.md)
-- Plan and scope: [docs/vip-plan.md](docs/vip-plan.md), [docs/vip-ideas.md](docs/vip-ideas.md)
+- Scope and open work: [docs/vip-plan.md](docs/vip-plan.md)
 
 ## Tech stack
 
@@ -81,6 +81,7 @@ speech with the macOS `say` command.
 | ------------------- | -------- | -------------------------------------------------------------------------- |
 | `GEMINI_API_KEY`    | backend  | Sessions run on Gemini (voice and feedback).                               |
 | `OPENAI_API_KEY`    | backend  | Sessions run on OpenAI (voice and feedback).                               |
+| `ELEVENLABS_API_KEY` | backend | Optional. ElevenLabs voices for patients that name one, on OpenAI sessions. |
 | `DATABASE_URL`      | backend  | PostgreSQL connection string                                               |
 | `CORS_ORIGIN`       | backend  | The frontend's origin. Only matters when `VITE_API_URL` is set.            |
 | `PROMPTS_DIR`       | backend  | Optional. Where prompt files live (default `app/prompts`).                 |

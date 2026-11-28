@@ -69,15 +69,24 @@ async def roleplay_ws(websocket: WebSocket) -> None:
         await websocket.close()
         return
 
-    roleplay = OpenAIRoleplay if provider == "openai" else LiveRoleplay
-    await roleplay(
-        websocket,
-        build_persona(patient),
-        voice=patient.openai_voice if provider == "openai" else patient.voice,
+    session = dict(
         hands_free=bool(init.get("hands_free")),
         session_id=session_id,
         training_session_id=training_session_id,
-    ).run()
+    )
+    persona = build_persona(patient)
+    if provider == "openai":
+        roleplay = OpenAIRoleplay(
+            websocket,
+            persona,
+            voice=patient.openai_voice,
+            # Without the key the patient keeps the OpenAI voice.
+            tts_voice=patient.elevenlabs_voice if settings.elevenlabs_api_key else None,
+            **session,
+        )
+    else:
+        roleplay = LiveRoleplay(websocket, persona, voice=patient.voice, **session)
+    await roleplay.run()
 
 
 # ── HTTP endpoint — dictation ─────────────────────────────────────────────────
