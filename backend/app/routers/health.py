@@ -4,6 +4,7 @@ from fastapi.responses import PlainTextResponse
 router = APIRouter()
 
 
-@router.get("/health", response_class=PlainTextResponse)
+# HEAD too: uptime monitors (e.g. UptimeRobot) ping with HEAD by default.
+@router.api_route("/health", methods=["GET", "HEAD"], response_class=PlainTextResponse)
 def health():
     return "OK"
