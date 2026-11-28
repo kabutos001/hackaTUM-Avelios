@@ -1,7 +1,15 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -111,4 +119,39 @@ class TrainingSessionReport(Base):
     raw_response: Mapped[str | None] = mapped_column(Text, nullable=True)
     generated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class TrainingSessionExamination(Base):
+    """An examination the student requested during the interview, with its
+    findings. Generated once and kept, so a result never changes on reload."""
+
+    __tablename__ = "training_session_examinations"
+    __table_args__ = (
+        UniqueConstraint(
+            "training_session_id", "exam", name="uq_examination_session_exam"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    training_session_id: Mapped[str] = mapped_column(
+        String(PREFIXED_ID_LEN),
+        ForeignKey("training_sessions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    # An id from the catalogue in roleplay/examinations.py, e.g. "ecg".
+    exam: Mapped[str] = mapped_column(String(40), nullable=False)
+    # What the doctor asked for in their own words, e.g. "blood pressure".
+    # The findings cover only this.
+    request: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    # What the screen shows: [{"label", "value", "flag"}].
+    findings: Mapped[list] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

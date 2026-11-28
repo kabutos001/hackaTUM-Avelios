@@ -1,1 +1,1 @@
-export type AvatarSize = 'sm' | 'md' | 'xl';
+export type AvatarSize = 'sm' | 'md' | 'lg' | 'xl';

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
 import type { LiveSession } from '../../api/roleplay';
@@ -8,19 +8,24 @@ import BackLink from '../../components/BackLink';
 import TopBar from '../../components/TopBar';
 import { firstName } from '../../lib/patient';
 import type { PatientCard } from '../../types/api';
-import type { ChatMessageData } from './components/ChatMessage';
-import ChatMessage from './components/ChatMessage';
 import Composer from './components/Composer';
 import ConfirmDialog from './components/ConfirmDialog';
+import ExamResultDialog from './components/ExamResultDialog';
+import ExamsPanel from './components/ExamsPanel';
 import InterviewClock from './components/InterviewClock';
 import PatientStage from './components/PatientStage';
 import WelcomeCard from './components/WelcomeCard';
+import { useExaminations } from './hooks/useExaminations';
+import { useLiveProgress } from './hooks/useLiveProgress';
+import { useStudentNotes } from './hooks/useStudentNotes';
 import type { TurnData } from './types';
 import {
   AudioQueue,
+  examTileState,
   initialState,
   persistedToTurn,
   sessionReducer,
+  stageCaption,
   stageStatus,
   startStreamingCapture,
 } from './utils';
@@ -71,7 +76,6 @@ export default function Session() {
   const stopStreamRef = useRef<(() => void) | null>(null);
   const liveSessionRef = useRef<LiveSession | null>(null);
   const audioQueueRef = useRef<AudioQueue | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
   // Mic-input level history for the stage waveform. Each element is an
   // RMS level in 0..1 emitted ~every 60 ms by `startStreamingCapture`.
   const levelsRef = useRef<number[]>([]);
@@ -128,10 +132,28 @@ export default function Session() {
     };
   }, []);
 
-  // Auto-scroll to bottom on new messages
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [state.turns, state.liveTranscript, state.aiText]);
+  // Checkmarks and unlocked exams are re-evaluated after every patient reply.
+  const replies = state.turns.filter((t) => t.role === 'ai').length;
+  const progress = useLiveProgress(trainingSessionId, replies);
+  const examinations = useExaminations(trainingSessionId);
+  const [notes, setNotes] = useStudentNotes(trainingSessionId);
+  // The exam whose findings are open in the dialog.
+  const [shownExam, setShownExam] = useState<string | null>(null);
+  const shownResult = examinations.requested.find((e) => e.exam === shownExam);
+
+  /** A done tile shows its result; an available one is requested (for just
+   *  what the doctor asked for), and its result opens as soon as it is in. */
+  const handleSelectExam = useCallback(
+    async (exam: string) => {
+      if (examinations.requested.some((e) => e.exam === exam)) {
+        setShownExam(exam);
+        return;
+      }
+      const request = progress?.unlockedExams.find((u) => u.exam === exam)?.request ?? '';
+      if (await examinations.request(exam, request)) setShownExam(exam);
+    },
+    [examinations, progress]
+  );
 
   // ── Handlers ────────────────────────────────────────────────────────────────
 
@@ -322,28 +344,6 @@ export default function Session() {
     dispatch({ type: 'SET_PHASE', phase: 'idle' });
   }, [stopMic]);
 
-  // ── Build message list ──────────────────────────────────────────────────────
-
-  const messages: ChatMessageData[] = useMemo(() => {
-    const list: ChatMessageData[] = state.turns.map((t) => ({
-      id: t.id,
-      type: t.role,
-      text: t.text,
-    }));
-
-    // Ephemeral live transcript (user still speaking)
-    if (state.liveTranscript) {
-      list.push({ id: 'live-transcript', type: 'user', text: state.liveTranscript, live: true });
-    }
-
-    // Ephemeral AI text (streaming response)
-    if (state.aiText) {
-      list.push({ id: 'ai-text-chunk', type: 'ai', text: state.aiText, live: true });
-    }
-
-    return list;
-  }, [state.turns, state.liveTranscript, state.aiText]);
-
   // ── Render ──────────────────────────────────────────────────────────────────
 
   const patientFirstName = patient ? firstName(patient.name) : 'Your patient';
@@ -378,6 +378,8 @@ export default function Session() {
         />
       )}
 
+      {shownResult && <ExamResultDialog exam={shownResult} onClose={() => setShownExam(null)} />}
+
       {confirmEnd && (
         <ConfirmDialog
           title="End interview?"
@@ -389,65 +391,51 @@ export default function Session() {
         />
       )}
 
-      <main className="flex min-h-0 flex-1 gap-6 p-6">
-        <PatientStage
-          patient={patient}
-          status={stageStatus(state)}
-          levelsRef={levelsRef}
-          audioQueueRef={audioQueueRef}
-        />
-
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="min-h-0 flex-1 overflow-y-auto px-2">
-            <div className="flex flex-col gap-5 py-4">
-              {startedAt !== null && (
-                <p className="text-vip-muted text-center text-xs">
-                  Interview started{' '}
-                  {new Date(startedAt).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </p>
-              )}
-              {messages.length === 0 ? (
-                <p className="text-vip-muted pt-16 text-center text-sm">
-                  {patientFirstName} is waiting. Tap the microphone and start the conversation, or
-                  type.
-                </p>
-              ) : (
-                messages.map((msg) => (
-                  <ChatMessage key={msg.id} message={msg} patientName={patientFirstName} />
-                ))
-              )}
-              <div ref={messagesEndRef} />
-            </div>
-          </div>
-
-          {state.error && (
-            <div className="border-vip-coral/40 bg-vip-coral/10 text-vip-coral flex items-start gap-2 rounded-lg border px-4 py-2 text-sm">
-              <span className="flex-1">{state.error}</span>
-              <button
-                onClick={() => dispatch({ type: 'SET_ERROR', error: null })}
-                className="shrink-0 cursor-pointer hover:text-white"
-                aria-label="Dismiss error"
-              >
-                &times;
-              </button>
-            </div>
-          )}
-
-          <Composer
-            phase={state.phase}
-            handsFree={handsFree}
-            typedText={state.typedText}
-            onTypedTextChange={(text) => dispatch({ type: 'SET_TYPED_TEXT', text })}
-            onSendText={() => void handleSendText()}
-            onMicToggle={() => void handleMicToggle()}
-            onCancel={handleCancel}
-            onToggleHandsFree={handleToggleHandsFree}
-            onEnd={() => setConfirmEnd(true)}
+      <main className="flex min-h-0 flex-1 flex-col gap-4 p-6">
+        <div className="flex min-h-0 flex-1 gap-6">
+          <PatientStage
+            patient={patient}
+            status={stageStatus(state)}
+            caption={stageCaption(state)}
+            patientName={patientFirstName}
+            audioQueueRef={audioQueueRef}
+          />
+          <ExamsPanel
+            catalog={examinations.catalog}
+            stateOf={(exam) => examTileState(exam, examinations, progress)}
+            requestOf={(exam) => progress?.unlockedExams.find((u) => u.exam === exam)?.request}
+            onSelect={(exam) => void handleSelectExam(exam)}
+            error={examinations.error}
+            notes={notes}
+            onNotesChange={setNotes}
           />
         </div>
+
+        {state.error && (
+          <div className="border-vip-coral/40 bg-vip-coral/10 text-vip-coral flex items-start gap-2 rounded-lg border px-4 py-2 text-sm">
+            <span className="flex-1">{state.error}</span>
+            <button
+              onClick={() => dispatch({ type: 'SET_ERROR', error: null })}
+              className="shrink-0 cursor-pointer hover:text-white"
+              aria-label="Dismiss error"
+            >
+              &times;
+            </button>
+          </div>
+        )}
+
+        <Composer
+          phase={state.phase}
+          handsFree={handsFree}
+          typedText={state.typedText}
+          onTypedTextChange={(text) => dispatch({ type: 'SET_TYPED_TEXT', text })}
+          onSendText={() => void handleSendText()}
+          onMicToggle={() => void handleMicToggle()}
+          onCancel={handleCancel}
+          onToggleHandsFree={handleToggleHandsFree}
+          onEnd={() => setConfirmEnd(true)}
+          levelsRef={levelsRef}
+        />
       </main>
     </>
   );

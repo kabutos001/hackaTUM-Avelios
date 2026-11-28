@@ -5,6 +5,7 @@ import Switch from '../../../components/Switch';
 import { COMPOSER_PLACEHOLDER } from '../constants';
 import type { Phase } from '../types';
 import MicButton from './MicButton';
+import VoiceWaveform from './VoiceWaveform';
 
 interface ComposerProps {
   phase: Phase;
@@ -21,6 +22,8 @@ interface ComposerProps {
   onCancel: () => void;
   onToggleHandsFree: () => void;
   onEnd: () => void;
+  /** Mic level history; the last entry is the newest (see startStreamingCapture). */
+  levelsRef: React.RefObject<number[]>;
 }
 
 export default function Composer({
@@ -33,6 +36,7 @@ export default function Composer({
   onCancel,
   onToggleHandsFree,
   onEnd,
+  levelsRef,
 }: ComposerProps) {
   const isRecording = phase === 'recording';
   const isBusy = phase === 'processing';
@@ -50,27 +54,38 @@ export default function Composer({
 
   return (
     <div className="border-vip-line bg-vip-panel flex shrink-0 items-center gap-4 rounded-2xl border px-5 py-3">
-      <textarea
-        ref={textareaRef}
-        rows={1}
-        // While the mic is open the draft is kept but locked; with no draft
-        // the placeholder says what the microphone is doing.
-        placeholder={placeholder}
-        value={typedText}
-        readOnly={isRecording}
-        disabled={isBusy}
-        onChange={(e) => onTypedTextChange(e.target.value)}
-        onKeyDown={(e) => {
-          // Enter sends, Shift+Enter makes a newline. Skipped mid-IME so
-          // composing in a language that uses Enter to accept a candidate
-          // doesn't fire the turn early.
-          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            if (canSend) onSendText();
-          }
-        }}
-        className="placeholder:text-vip-muted/70 max-h-40 min-w-0 flex-1 resize-none bg-transparent py-2 text-base outline-none disabled:opacity-60"
-      />
+      {isRecording ? (
+        // While the mic is open the keyboard is off, and the student sees their
+        // own voice arrive. The draft is kept for when the mic closes.
+        <div className="text-vip-lilac flex min-w-0 flex-1 items-center gap-3 py-1">
+          <FeatherIcon name="mic" size={18} />
+          <VoiceWaveform
+            active
+            readLevel={() => levelsRef.current.at(-1) ?? 0}
+            className="h-9 min-w-0"
+          />
+          <span className="text-vip-muted truncate text-sm">{placeholder}</span>
+        </div>
+      ) : (
+        <textarea
+          ref={textareaRef}
+          rows={1}
+          placeholder={placeholder}
+          value={typedText}
+          disabled={isBusy}
+          onChange={(e) => onTypedTextChange(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter sends, Shift+Enter makes a newline. Skipped mid-IME so
+            // composing in a language that uses Enter to accept a candidate
+            // doesn't fire the turn early.
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              if (canSend) onSendText();
+            }
+          }}
+          className="placeholder:text-vip-muted/70 max-h-40 min-w-0 flex-1 resize-none bg-transparent py-2 text-base outline-none disabled:opacity-60"
+        />
+      )}
 
       {canSend && (
         <button

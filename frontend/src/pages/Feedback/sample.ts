@@ -31,6 +31,7 @@ export const SAMPLE_REPORT: ReportData = {
       quote: 'It’s probably nothing. My chest gets tight on the stairs.',
       trait: 'Downplays everything',
       difficulty: 'medium',
+      image: null,
     },
     suspectedDiagnosis: 'Angina',
     status: 'completed',

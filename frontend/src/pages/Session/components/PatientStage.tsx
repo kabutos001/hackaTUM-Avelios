@@ -1,15 +1,18 @@
-import PatientAvatar from '../../../components/PatientAvatar';
-import { occupationLabel } from '../../../lib/patient';
+import FeatherIcon from '../../../components/FeatherIcon';
 import type { PatientCard } from '../../../types/api';
-import { STAGE_STATUS } from '../constants';
-import type { StageStatus } from '../types';
+import type { StageCaption, StageStatus } from '../types';
 import type { AudioQueue } from '../utils';
-import StageWaveform from './StageWaveform';
+import StageAvatar from './StageAvatar';
+import StageCaptionLine from './StageCaptionLine';
+import StagePhoto from './StagePhoto';
+import VoiceWaveform from './VoiceWaveform';
 
 interface PatientStageProps {
   patient: PatientCard | null;
   status: StageStatus;
-  levelsRef: React.RefObject<number[]>;
+  caption: StageCaption | null;
+  /** How the caption names the patient. */
+  patientName: string;
   audioQueueRef: React.RefObject<AudioQueue | null>;
 }
 
@@ -17,42 +20,35 @@ interface PatientStageProps {
 export default function PatientStage({
   patient,
   status,
-  levelsRef,
+  caption,
+  patientName,
   audioQueueRef,
 }: PatientStageProps) {
-  const tone = STAGE_STATUS[status];
-  const halo = status === 'speaking' ? 'bg-vip-mint/10' : 'bg-white/5';
+  const speaking = status === 'speaking';
 
   return (
-    <section className="border-vip-line from-vip-panel to-vip-inset flex w-2/5 max-w-xl shrink-0 flex-col items-center rounded-2xl border bg-linear-to-b p-8">
-      <p
-        className={`flex items-center gap-2 self-start text-xs font-bold tracking-widest uppercase ${tone.text}`}
-      >
-        <span className={`h-2.5 w-2.5 rounded-full ${tone.dot}`} />
-        {tone.label}
-      </p>
-
-      {/* The avatar lane's space: PatientAvatar is the placeholder. */}
-      <div className="flex min-h-0 flex-1 items-center justify-center">
-        <div className={`rounded-full p-7 transition-colors duration-300 ${halo}`}>
-          <div className={`rounded-full p-7 transition-colors duration-300 ${halo}`}>
-            {patient && <PatientAvatar name={patient.name} size="xl" />}
-          </div>
-        </div>
-      </div>
-
-      <div className={tone.text}>
-        <StageWaveform status={status} levelsRef={levelsRef} audioQueueRef={audioQueueRef} />
-      </div>
-
-      {patient && (
-        <div className="mt-6 text-center">
-          <h2 className="text-2xl font-bold">
-            {patient.name}, {patient.age}
-          </h2>
-          <p className="text-vip-muted mt-1 text-sm">{occupationLabel(patient.occupation)}</p>
-        </div>
+    <section className="border-vip-line from-vip-panel to-vip-inset flex min-w-0 flex-[2] basis-0 flex-col items-center rounded-2xl border bg-linear-to-b p-5">
+      {patient?.image ? (
+        <StagePhoto patient={{ ...patient, image: patient.image }} status={status} />
+      ) : (
+        <StageAvatar patient={patient} status={status} />
       )}
+
+      {/* The patient's voice, and only theirs: the student's is in the composer. */}
+      <div
+        className={`mt-4 flex shrink-0 items-center gap-3 ${speaking ? 'text-vip-mint' : 'text-vip-muted/50'}`}
+      >
+        <FeatherIcon name="volume-2" size={18} />
+        <VoiceWaveform
+          active={speaking}
+          readLevel={() => audioQueueRef.current?.level() ?? 0}
+          className="h-9"
+        />
+      </div>
+
+      <div className="mt-3 flex max-h-32 min-h-16 w-full max-w-3xl shrink-0 justify-center overflow-y-auto">
+        <StageCaptionLine caption={caption} patientName={patientName} />
+      </div>
     </section>
   );
 }

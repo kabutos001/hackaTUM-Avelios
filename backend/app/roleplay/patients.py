@@ -37,6 +37,9 @@ class Patient(BaseModel):
     quote: str | None = None
     trait: str | None = None
     difficulty: Literal["easy", "medium", "hard"] | None = None
+    # A picture of the patient in the consulting room, served by the frontend,
+    # e.g. "/patients/maya.jpg". Without one the screens show initials.
+    image: str | None = None
     # A Gemini Live prebuilt voice name, e.g. "Charon".
     voice: str
     # An OpenAI Realtime voice name, e.g. "cedar".

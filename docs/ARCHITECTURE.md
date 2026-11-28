@@ -26,7 +26,9 @@ The screens are described in [frontend-overhaul.md](frontend-overhaul.md): a dar
 desktop-first layout with the patient on a stage next to the transcript, and a report
 screen. Each page renders the shared `TopBar` itself.
 
-During the conversation only the live voice model runs. The feedback is two text-model
+During the conversation the live voice model runs, plus one quick text-model call after
+each patient reply that unlocks examinations
+([session-layout.md](session-layout.md)). The feedback is two text-model
 calls, run side by side, after the conversation. There is no login; sessions have no owner.
 
 ## Repository structure
@@ -73,19 +75,22 @@ cannot blurt out what it was never told.
 
 ## API
 
-| Method | Path                                   | Purpose                                             |
-| ------ | -------------------------------------- | --------------------------------------------------- |
-| GET    | `/api/health`                          | Liveness                                            |
-| GET    | `/api/patients/`                       | Patient cards (name, age, quote, trait; no facts)   |
-| POST   | `/api/training-sessions/`              | Create a session for `{patientId, provider?}`       |
-| GET    | `/api/training-sessions/`              | List sessions, newest first                         |
-| GET    | `/api/training-sessions/{id}`          | One session, with its patient card                  |
-| PATCH  | `/api/training-sessions/{id}`          | Rename or change status                             |
-| GET    | `/api/training-sessions/{id}/messages` | The saved transcript                                |
-| POST   | `/api/training-sessions/{id}/feedback` | Store `{suspectedDiagnosis}` and generate feedback  |
-| GET    | `/api/training-sessions/{id}/report`   | The stored feedback, or `null`                      |
-| WS     | `/api/roleplay/ws`                     | The live conversation                               |
-| POST   | `/api/roleplay/transcribe`             | Dictation: raw PCM in, text out (no screen uses it) |
+| Method | Path                                       | Purpose                                                                                 |
+| ------ | ------------------------------------------ | --------------------------------------------------------------------------------------- |
+| GET    | `/api/health`                              | Liveness                                                                                |
+| GET    | `/api/patients/`                           | Patient cards (name, age, quote, trait; no facts)                                       |
+| POST   | `/api/training-sessions/`                  | Create a session for `{patientId, provider?}`                                           |
+| GET    | `/api/training-sessions/`                  | List sessions, newest first                                                             |
+| GET    | `/api/training-sessions/{id}`              | One session, with its patient card                                                      |
+| PATCH  | `/api/training-sessions/{id}`              | Rename or change status                                                                 |
+| GET    | `/api/training-sessions/{id}/messages`     | The saved transcript                                                                    |
+| POST   | `/api/training-sessions/{id}/feedback`     | Store `{suspectedDiagnosis}` and generate feedback                                      |
+| GET    | `/api/training-sessions/{id}/report`       | The stored feedback, or `null`                                                          |
+| GET    | `/api/training-sessions/{id}/examinations` | Exam catalogue, and the requested exams with findings                                   |
+| POST   | `/api/training-sessions/{id}/examinations` | Request `{exam, request}`; findings for just that, generated and stored (once per exam) |
+| POST   | `/api/training-sessions/{id}/progress`     | Exams the doctor has asked for so far, and what exactly (model call)                    |
+| WS     | `/api/roleplay/ws`                         | The live conversation                                                                   |
+| POST   | `/api/roleplay/transcribe`                 | Dictation: raw PCM in, text out (no screen uses it)                                     |
 
 Success responses are `{ "data": ..., "message"?: ... }`; errors are
 `{ "error": ..., "message": ... }`.

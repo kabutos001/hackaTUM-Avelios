@@ -1,3 +1,5 @@
+import type { Examination, ExaminationCatalogItem } from '../../types/api';
+
 export type Phase = 'idle' | 'recording' | 'processing';
 
 /** What the patient on the stage is doing, as shown to the student. */
@@ -37,3 +39,28 @@ export type SessionAction =
   // transition so the three can't drift apart.
   | { type: 'SUBMIT_TEXT_TURN'; turn: TurnData }
   | { type: 'SET_ERROR'; error: string | null };
+
+export interface ExaminationsState {
+  catalog: ExaminationCatalogItem[];
+  requested: Examination[];
+  /** The exam whose findings are being generated, if any. */
+  pending: string | null;
+  error: string | null;
+}
+
+export type ExaminationsAction =
+  | { type: 'LOADED'; catalog: ExaminationCatalogItem[]; requested: Examination[] }
+  | { type: 'REQUEST_START'; exam: string }
+  | { type: 'REQUEST_DONE'; examination: Examination }
+  | { type: 'REQUEST_FAILED'; error: string };
+
+/** The line under the patient: what is being said right now, or was said last. */
+export interface StageCaption {
+  speaker: 'student' | 'patient';
+  text: string;
+  live: boolean;
+}
+
+/** How an examination tile looks and whether it can be clicked. `busy`:
+ *  another exam is being examined, and findings are generated one at a time. */
+export type ExamTileState = 'locked' | 'available' | 'pending' | 'busy' | 'done';

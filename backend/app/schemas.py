@@ -36,6 +36,7 @@ class PatientCard(BaseModel):
     quote: str | None = None
     trait: str | None = None
     difficulty: Literal["easy", "medium", "hard"] | None = None
+    image: str | None = None
 
 
 # ── Training sessions ─────────────────────────────────────────────────────────
@@ -68,6 +69,36 @@ class TrainingSessionResponse(BaseModel):
 
 class FeedbackRequest(BaseModel):
     suspectedDiagnosis: str = Field(min_length=1, max_length=500)
+
+
+class ExaminationRequest(BaseModel):
+    exam: str = Field(min_length=1, max_length=40)
+    # What the doctor asked for, as the progress call returned it.
+    request: str = Field(default="", max_length=300)
+
+
+class ExaminationCatalogItem(BaseModel):
+    id: str
+    label: str
+
+
+class ExaminationFinding(BaseModel):
+    label: str
+    value: str
+    flag: Literal["normal", "high", "low", "abnormal"]
+
+
+class ExaminationResponse(BaseModel):
+    exam: str
+    label: str
+    request: str
+    findings: list[ExaminationFinding]
+    createdAt: str
+
+
+class ExaminationsResponse(BaseModel):
+    catalog: list[ExaminationCatalogItem]
+    requested: list[ExaminationResponse]
 
 
 class TrainingSessionMessageResponse(BaseModel):

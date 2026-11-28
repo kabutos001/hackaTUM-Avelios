@@ -14,6 +14,8 @@ export interface PatientCard {
   /** Personality tag, e.g. "Downplays everything". */
   trait: string | null;
   difficulty: Difficulty | null;
+  /** A picture of the patient in the consulting room, e.g. "/patients/maya.jpg". */
+  image: string | null;
 }
 
 // ── Training sessions ─────────────────────────────────────────────────────────
@@ -112,6 +114,49 @@ export interface Feedback {
     markers: FeedbackTimelineMarker[];
     comment: string;
   };
+}
+
+// ── Live progress (during the interview) ──────────────────────────────────────
+
+/** An examination the doctor has explicitly asked for in the conversation. */
+export interface UnlockedExam {
+  exam: string;
+  /** What exactly they asked for, e.g. "blood pressure". The findings cover only this. */
+  request: string;
+}
+
+export interface LiveProgress {
+  unlockedExams: UnlockedExam[];
+}
+
+// ── Examinations (requested during the interview) ─────────────────────────────
+
+export interface ExaminationCatalogItem {
+  id: string;
+  label: string;
+}
+
+export type FindingFlag = 'normal' | 'high' | 'low' | 'abnormal';
+
+export interface ExaminationFinding {
+  label: string;
+  value: string;
+  flag: FindingFlag;
+}
+
+export interface Examination {
+  /** The catalogue id, e.g. "ecg". */
+  exam: string;
+  label: string;
+  /** What the doctor asked for; the findings cover only this. */
+  request: string;
+  findings: ExaminationFinding[];
+  createdAt: string;
+}
+
+export interface Examinations {
+  catalog: ExaminationCatalogItem[];
+  requested: Examination[];
 }
 
 export type TrainingSessionMessageRole = 'user' | 'ai' | 'system';

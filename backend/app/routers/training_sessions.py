@@ -1,17 +1,28 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import get_db
-from ..models import TrainingSession, TrainingSessionMessage, TrainingSessionReport
+from ..models import (
+    TrainingSession,
+    TrainingSessionExamination,
+    TrainingSessionMessage,
+    TrainingSessionReport,
+)
+from ..roleplay.examinations import CATALOG, catalog, generate_findings
 from ..roleplay.feedback import generate_feedback
-from ..roleplay.patients import get_patient
+from ..roleplay.patients import Patient, get_patient
+from ..roleplay.progress import generate_progress
 from ..roleplay.store import load_conversation_history, upsert_report
 from ..schemas import (
     ApiResponse,
     CreateTrainingSessionRequest,
+    ExaminationRequest,
+    ExaminationResponse,
+    ExaminationsResponse,
     FeedbackRequest,
     PatientCard,
     TrainingSessionMessageResponse,
@@ -151,6 +162,124 @@ def get_training_session_report(session_id: str, db: Session = Depends(get_db)):
     }
 
 
+def _patient_for_model_call(session: TrainingSession) -> Patient:
+    """The session's patient, after checking a model call can be made."""
+    patient = get_patient(session.patient_id)
+    if patient is None:
+        raise HTTPException(status_code=400, detail="Session has no patient")
+    if not settings.api_key(session.provider):
+        raise HTTPException(
+            status_code=500, detail=f"{session.provider} API key not configured"
+        )
+    return patient
+
+
+@router.post("/{session_id}/progress", response_model=ApiResponse[dict])
+async def get_live_progress(session_id: str, db: Session = Depends(get_db)):
+    """The examinations the conversation has unlocked. Called after each reply."""
+    session = _get_session_or_404(session_id, db)
+    _patient_for_model_call(session)
+    conversation = load_conversation_history(session_id)
+    try:
+        payload = await generate_progress(conversation, session.provider)
+    except Exception as exc:
+        logger.error("[progress] generation failed: %s", exc)
+        raise HTTPException(
+            status_code=502, detail="Could not update the progress."
+        ) from exc
+    return {"data": payload}
+
+
+def _examination_to_response(row: TrainingSessionExamination) -> ExaminationResponse:
+    label = CATALOG[row.exam].label if row.exam in CATALOG else row.exam
+    return ExaminationResponse(
+        exam=row.exam,
+        label=label,
+        request=row.request,
+        findings=row.findings,
+        createdAt=to_iso_utc(row.created_at),
+    )
+
+
+def _examinations(db: Session, session_id: str) -> list[TrainingSessionExamination]:
+    return (
+        db.query(TrainingSessionExamination)
+        .filter(TrainingSessionExamination.training_session_id == session_id)
+        .order_by(TrainingSessionExamination.created_at.asc())
+        .all()
+    )
+
+
+@router.get(
+    "/{session_id}/examinations", response_model=ApiResponse[ExaminationsResponse]
+)
+def list_examinations(session_id: str, db: Session = Depends(get_db)):
+    """What can be requested, with costs, and what already was, with findings."""
+    _get_session_or_404(session_id, db)
+    return {
+        "data": {
+            "catalog": catalog(),
+            "requested": [
+                _examination_to_response(r) for r in _examinations(db, session_id)
+            ],
+        }
+    }
+
+
+@router.post(
+    "/{session_id}/examinations",
+    response_model=ApiResponse[ExaminationResponse],
+    status_code=201,
+)
+async def request_examination(
+    session_id: str, body: ExaminationRequest, db: Session = Depends(get_db)
+):
+    """Request one examination and generate its findings. Each exam once.
+
+    ``request`` is what the doctor asked for (from the progress call); the
+    findings cover only that. Whether the exam was unlocked is checked in the
+    browser; the server does not re-evaluate the conversation.
+    """
+    session = _get_session_or_404(session_id, db)
+    if body.exam not in CATALOG:
+        raise HTTPException(status_code=400, detail="Unknown examination")
+    patient = _patient_for_model_call(session)
+    earlier = _examinations(db, session_id)
+    if any(r.exam == body.exam for r in earlier):
+        raise HTTPException(status_code=409, detail="Already requested")
+
+    try:
+        findings = await generate_findings(
+            patient,
+            load_conversation_history(session_id),
+            body.exam,
+            body.request.strip(),
+            [(r.exam, r.findings) for r in earlier],
+            session.provider,
+        )
+    except Exception as exc:
+        logger.error("[examination] generation failed: %s", exc)
+        raise HTTPException(
+            status_code=502, detail="The examination failed. Please try again."
+        ) from exc
+
+    row = TrainingSessionExamination(
+        training_session_id=session_id,
+        exam=body.exam,
+        request=body.request.strip(),
+        findings=findings,
+    )
+    db.add(row)
+    try:
+        db.commit()
+    except IntegrityError:
+        # A double click: the other request stored it first. Keep that one.
+        db.rollback()
+        row = next(r for r in _examinations(db, session_id) if r.exam == body.exam)
+    db.refresh(row)
+    return {"data": _examination_to_response(row)}
+
+
 @router.post("/{session_id}/feedback", response_model=ApiResponse[dict])
 async def create_feedback(
     session_id: str, body: FeedbackRequest, db: Session = Depends(get_db)
@@ -160,13 +289,7 @@ async def create_feedback(
     Calling it again regenerates the feedback with the new diagnosis.
     """
     session = _get_session_or_404(session_id, db)
-    patient = get_patient(session.patient_id)
-    if patient is None:
-        raise HTTPException(status_code=400, detail="Session has no patient")
-    if not settings.api_key(session.provider):
-        raise HTTPException(
-            status_code=500, detail=f"{session.provider} API key not configured"
-        )
+    patient = _patient_for_model_call(session)
     conversation = load_conversation_history(session_id)
     if not conversation:
         raise HTTPException(

@@ -1,7 +1,8 @@
+import type { FindingFlag } from '../../types/api';
+import type { StageStatus } from './types';
+
 export const INPUT_SAMPLE_RATE = 16000;
 export const MODEL_SAMPLE_RATE = 24000; // Live API output rate
-
-import type { StageStatus } from './types';
 
 export const STAGE_STATUS: Record<StageStatus, { label: string; text: string; dot: string }> = {
   ready: { label: 'Ready', text: 'text-vip-muted', dot: 'bg-vip-muted' },
@@ -27,3 +28,25 @@ export const COMPOSER_PLACEHOLDER = {
   handsFree: 'Listening. Just speak.',
   processing: 'Waiting for the answer…',
 };
+
+export const FINDING_STYLE: Record<FindingFlag, { mark: string; text: string }> = {
+  normal: { mark: '', text: '' },
+  high: { mark: 'H', text: 'text-vip-amber' },
+  low: { mark: 'L', text: 'text-vip-amber' },
+  abnormal: { mark: '!', text: 'text-vip-amber' },
+};
+
+/** Feather icon per exam id; unknown exams get the clipboard. */
+export const EXAM_ICON: Record<string, string> = {
+  vitals: 'thermometer',
+  physical: 'user-check',
+  ecg: 'activity',
+  small_blood_count: 'droplet',
+  large_blood_count: 'layers',
+  ultrasound: 'radio',
+  chest_xray: 'image',
+  ct: 'aperture',
+};
+export const DEFAULT_EXAM_ICON = 'clipboard';
+
+export const NOTES_STORAGE_PREFIX = 'vip:notes:';

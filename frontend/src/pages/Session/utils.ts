@@ -1,6 +1,15 @@
-import type { TrainingSessionMessage } from '../../types/api';
+import type { LiveProgress, TrainingSessionMessage } from '../../types/api';
 import { INPUT_SAMPLE_RATE, MODEL_SAMPLE_RATE } from './constants';
-import type { SessionAction, SessionState, StageStatus, TurnData } from './types';
+import type {
+  ExaminationsAction,
+  ExaminationsState,
+  ExamTileState,
+  SessionAction,
+  SessionState,
+  StageCaption,
+  StageStatus,
+  TurnData,
+} from './types';
 
 // Convert a persisted message row into the in-memory turn shape. System
 // messages are dropped — none are written today, and the chat UI has no place
@@ -22,6 +31,59 @@ export function stageStatus(state: SessionState): StageStatus {
   if (state.phase === 'processing') return 'thinking';
   if (state.phase === 'recording') return 'listening';
   return 'ready';
+}
+
+/** The caption under the patient. Speech in progress wins; otherwise the last
+ *  finished turn stays up, so a missed word can be read back. */
+export function stageCaption(state: SessionState): StageCaption | null {
+  if (state.aiText) return { speaker: 'patient', text: state.aiText, live: true };
+  if (state.liveTranscript) {
+    return { speaker: 'student', text: state.liveTranscript, live: true };
+  }
+  const last = state.turns.at(-1);
+  if (!last) return null;
+  return { speaker: last.role === 'ai' ? 'patient' : 'student', text: last.text, live: false };
+}
+
+// ── Live progress ──────────────────────────────────────────────────────────────
+
+/**
+ * Fold a fresh evaluation into what is already shown. Each evaluation is a new
+ * model call over the whole transcript and can miss something an earlier one
+ * saw, so unlocked exams only ever grow: nothing locks again. The newest
+ * wording of a request wins, since each call reads the whole conversation.
+ */
+export function mergeProgress(prev: LiveProgress | null, next: LiveProgress): LiveProgress {
+  if (!prev) return next;
+  const fresh = new Map(next.unlockedExams.map((u) => [u.exam, u]));
+  const kept = prev.unlockedExams.map((u) => fresh.get(u.exam) ?? u);
+  const keptIds = new Set(kept.map((u) => u.exam));
+  return { unlockedExams: [...kept, ...next.unlockedExams.filter((u) => !keptIds.has(u.exam))] };
+}
+
+export function examinationsReducer(
+  state: ExaminationsState,
+  action: ExaminationsAction
+): ExaminationsState {
+  switch (action.type) {
+    case 'LOADED':
+      return { ...state, catalog: action.catalog, requested: action.requested };
+    case 'REQUEST_START':
+      return { ...state, pending: action.exam, error: null };
+    case 'REQUEST_DONE':
+      return {
+        ...state,
+        requested: [
+          ...state.requested.filter((e) => e.exam !== action.examination.exam),
+          action.examination,
+        ],
+        pending: null,
+      };
+    case 'REQUEST_FAILED':
+      return { ...state, pending: null, error: action.error };
+    default:
+      return state;
+  }
 }
 
 // ── Reducer ────────────────────────────────────────────────────────────────────
@@ -262,4 +324,17 @@ export class AudioQueue {
   close(): void {
     void this.ctx.close();
   }
+}
+
+/** The tile state for one exam. */
+export function examTileState(
+  exam: string,
+  examinations: ExaminationsState,
+  progress: LiveProgress | null
+): ExamTileState {
+  if (examinations.requested.some((e) => e.exam === exam)) return 'done';
+  if (examinations.pending === exam) return 'pending';
+  if (!progress?.unlockedExams.some((u) => u.exam === exam)) return 'locked';
+  if (examinations.pending) return 'busy';
+  return 'available';
 }

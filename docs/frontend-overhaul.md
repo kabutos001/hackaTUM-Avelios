@@ -42,7 +42,9 @@ has one component to replace. On the stage it sits inside the halo in `PatientSt
 the summary when there is none), the trait tag, the difficulty meter and "Start
 interview".
 
-**Interview** (`pages/Session`). The stage on the left shows a status (_Ready_,
+**Interview** (`pages/Session`). Re-laid out on 2026-11-28: the transcript is replaced by
+live notes, points and diagnosis attempts, see [session-layout.md](session-layout.md).
+What follows describes the first version. The stage on the left shows a status (_Ready_,
 _Listening_, _Thinking_, _Speaking_), the avatar slot and one waveform: the microphone
 while listening, the patient's voice while speaking. The transcript is on the right, with
 the reply in progress outlined in mint. The composer holds the text field, the hands-free
