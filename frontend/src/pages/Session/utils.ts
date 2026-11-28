@@ -1,6 +1,6 @@
 import type { TrainingSessionMessage } from '../../types/api';
-import { INPUT_SAMPLE_RATE, MODEL_SAMPLE_RATE } from './constants';
-import type { SessionAction, SessionState, StageStatus, TurnData } from './types';
+import { FLUSH_TIMEOUT_MS, INPUT_SAMPLE_RATE, MODEL_SAMPLE_RATE } from './constants';
+import type { SessionAction, SessionState, StageStatus, StopCapture, TurnData } from './types';
 
 // Convert a persisted message row into the in-memory turn shape. System
 // messages are dropped — none are written today, and the chat UI has no place
@@ -35,12 +35,20 @@ export const initialState: SessionState = {
   typedText: '',
   error: null,
   connected: false,
+  noSpeech: false,
 };
 
 export function sessionReducer(state: SessionState, action: SessionAction): SessionState {
   switch (action.type) {
     case 'SET_PHASE':
-      return { ...state, phase: action.phase };
+      // The "didn't catch that" hint lasts until the student tries again.
+      return {
+        ...state,
+        phase: action.phase,
+        noSpeech: state.noSpeech && action.phase === 'idle',
+      };
+    case 'NO_SPEECH':
+      return { ...state, phase: 'idle', noSpeech: true };
     case 'SET_CONNECTED':
       return { ...state, connected: action.value };
     case 'SET_LIVE_TRANSCRIPT':
@@ -64,6 +72,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         turns: [...state.turns, action.turn],
         typedText: '',
         phase: 'processing',
+        noSpeech: false,
       };
     case 'SET_ERROR':
       return { ...state, error: action.error };
@@ -157,7 +166,7 @@ export interface StreamingCaptureOptions {
 export async function startStreamingCapture(
   onChunk: (chunk: ArrayBuffer) => void,
   options: StreamingCaptureOptions = {}
-): Promise<() => void> {
+): Promise<StopCapture> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
       sampleRate: INPUT_SAMPLE_RATE,
@@ -179,8 +188,13 @@ export async function startStreamingCapture(
   let levelAcc = 0;
   let levelCount = 0;
   let lastLevelEmit = performance.now();
+  let flushed = () => {};
 
-  worklet.port.onmessage = (e: MessageEvent<ArrayBuffer>) => {
+  worklet.port.onmessage = (e: MessageEvent<ArrayBuffer | 'flushed'>) => {
+    if (e.data === 'flushed') {
+      flushed();
+      return;
+    }
     onChunk(e.data);
     if (options.onLevel) {
       levelAcc += rmsLevel(e.data);
@@ -197,7 +211,17 @@ export async function startStreamingCapture(
 
   source.connect(worklet);
 
-  return () => {
+  return async (flush = false) => {
+    if (flush) {
+      // The worklet posts whole 256 ms chunks. Ask for the rest, which arrives
+      // through `onChunk` like any other, so the last word is not cut off.
+      await new Promise<void>((resolve) => {
+        flushed = resolve;
+        worklet.port.postMessage('flush');
+        // A worklet that never answers must not hold up the turn.
+        setTimeout(resolve, FLUSH_TIMEOUT_MS);
+      });
+    }
     worklet.disconnect();
     source.disconnect();
     stream.getTracks().forEach((t) => t.stop());

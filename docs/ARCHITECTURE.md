@@ -116,16 +116,16 @@ There are two ways of taking turns, switchable at any time:
 
 **Server → client**
 
-| Frame                                                           | Meaning                                              |
-| --------------------------------------------------------------- | ---------------------------------------------------- |
-| binary                                                          | Patient speech, 16-bit mono PCM at 24 kHz            |
-| `{"live_transcript"}`                                           | What the student has said so far                     |
-| `{"ai_text_chunk"}`                                             | What the patient has said so far                     |
-| `{"type": "interrupted"}`                                       | The student talked over the patient: stop playback   |
-| `{"type": "truncate", "audio_seconds"}`                         | Play only that much of the current reply (see below) |
-| `{"type": "turn_complete", "user_transcript", "response_text"}` | The turn is finished and saved                       |
-| `{"status", "detail"}`                                          | `connecting`, `connected`, `listening`, `cancelled`  |
-| `{"error"}`                                                     | A rejected turn or a setup failure                   |
+| Frame                                                           | Meaning                                                                                      |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| binary                                                          | Patient speech, 16-bit mono PCM at 24 kHz                                                    |
+| `{"live_transcript"}`                                           | What the student has said so far                                                             |
+| `{"ai_text_chunk"}`                                             | What the patient has said so far                                                             |
+| `{"type": "interrupted"}`                                       | The student talked over the patient: stop playback                                           |
+| `{"type": "truncate", "audio_seconds"}`                         | Play only that much of the current reply (see below)                                         |
+| `{"type": "turn_complete", "user_transcript", "response_text"}` | The turn is finished and saved                                                               |
+| `{"status", "detail"}`                                          | `connecting`, `connected`, `listening`, `cancelled`, `no_speech` (the recording was dropped) |
+| `{"error"}`                                                     | A rejected turn or a setup failure                                                           |
 
 How it behaves at the edges (all covered by `scripts/ws_check.py` or the unit tests):
 
@@ -142,6 +142,9 @@ How it behaves at the edges (all covered by `scripts/ws_check.py` or the unit te
 - **Mode switch or cancel.** These also reconnect to Gemini, which takes about half a
   second.
 - **Malformed frames** are ignored.
+- **A push-to-talk recording with no speech** (a double tap, a tap by mistake) gets no
+  reply on OpenAI: nothing is saved, the client gets `no_speech` and shows "Didn't catch
+  that". On Gemini it is still answered (see [empty-turn-plan.md](empty-turn-plan.md)).
 - **A typed turn while another turn is running** is refused with an `error` frame.
 
 `turn_complete` arrives when the reply would have finished playing, not when it finished
@@ -199,6 +202,16 @@ protocol and the turn bookkeeping are shared. Differences it papers over:
   then still interrupts the patient, as with Gemini.
 - The student's transcript arrives separately and can lag the reply; the turn waits
   up to three seconds for it.
+- Realtime's voice detection also runs in push-to-talk, set to report speech without
+  replying. The tap still ends the turn; the detection only says whether anyone spoke.
+  On "send" the backend feeds it 0.7 s of silence, so that it closes the recording and
+  is ready for the next one: left open after a turn sent on its last word, it reports
+  nothing for the turn after. If it reported no speech, the turn is dropped. A pause in
+  a recording splits it into several pieces; their transcripts are joined in order.
+
+The browser sends microphone audio in chunks of 256 ms. On "send" in push-to-talk the
+capture hands over what is left of the last chunk before the turn is closed, so the end
+of the recording is not lost.
 
 Every OpenAI call (each reply, each transcription, the feedback) logs an estimated cost
 as a `[cost]` line in the backend output, and each conversation logs its total when it

@@ -8,6 +8,7 @@ little and takes a few minutes.
     uv run python -m scripts.ws_check                 # all checks
     uv run python -m scripts.ws_check barge_in resume # only these
     uv run python -m scripts.ws_check --api http://localhost:5173/api
+    uv run python -m scripts.ws_check --provider openai
 
 Speech is synthesized with the macOS ``say`` and ``afconvert`` tools.
 """
@@ -19,6 +20,7 @@ import subprocess
 import tempfile
 import time
 import wave
+from array import array
 from pathlib import Path
 
 import httpx
@@ -27,12 +29,15 @@ import websockets
 RATE = 16000
 CHUNK = 3200  # 100 ms of 16-bit mono
 SILENCE = b"\x00" * CHUNK
+# Which voice model the sessions run on; set by --provider.
+PROVIDER = "gemini"
 
 LINES = {
     "hello": "Good morning. What brings you in today?",
     "smoke": "Sorry to interrupt, but do you smoke?",
     "long": "Please tell me all about your family, your home and your work.",
     "allergy": "Do you have any allergies?",
+    "no": "No.",
 }
 
 
@@ -68,7 +73,7 @@ class Browser:
         self.api = api
         self.http = httpx.Client(base_url=api, timeout=60)
         self.session_id = self.http.post(
-            "/training-sessions/", json={"patientId": patient}
+            "/training-sessions/", json={"patientId": patient, "provider": PROVIDER}
         ).json()["data"]["id"]
         self.frames: list[dict] = []
         self.audio_at: list[float] = []
@@ -197,6 +202,46 @@ async def push_to_talk(api, pcm):
     latency = b.audio_at[0] - sent_at
     await b.close()
     return f"send → first audio {latency:.2f}s"
+
+
+def cut_at_last_sound(pcm: bytes) -> bytes:
+    """Drop the trailing silence, as when "send" is tapped on the last word."""
+    samples = array("h", pcm)
+    while samples and abs(samples[-1]) < 300:
+        samples.pop()
+    return samples.tobytes()
+
+
+async def empty_turn(api, pcm):
+    """Push-to-talk: a recording with no speech gets no reply (OpenAI only)."""
+    b = await Browser(api).connect(hands_free=False)
+    await b.until(ready)
+
+    def dropped(n: int):
+        return lambda b: sum(f.get("status") == "no_speech" for f in b.frames) >= n
+
+    # A double tap, then a tap, a pause and a tap.
+    for n, audio in enumerate((b"", SILENCE * 8), start=1):
+        await b.send({"activity_start": True})
+        await b.speak(audio)
+        await b.send({"activity_end": True})
+        await b.until(dropped(n), 10)
+    await asyncio.sleep(2)
+    assert not b.turns() and not b.audio_at, b.frames
+    assert b.saved() == [], b.saved()
+
+    # Speech is still answered: sent on the last word, and one word right after.
+    for n, (line, word) in enumerate((("allergy", "allerg"), ("no", "no")), start=1):
+        await b.send({"activity_start": True})
+        for i in range(0, len(clip := cut_at_last_sound(pcm[line])), CHUNK):
+            await b.ws.send(clip[i : i + CHUNK])
+            await asyncio.sleep(0.1 if i + CHUNK < len(clip) else 0)
+        await b.send({"activity_end": True})
+        await b.until(n_turns(n))
+        turn = b.turns()[-1]
+        assert word in turn["user_transcript"].lower() and turn["response_text"], turn
+    assert not dropped(3)(b), b.frames
+    await b.close()
 
 
 async def cancel(api, pcm):
@@ -382,6 +427,7 @@ CHECKS = [
     spoken_turn,
     barge_in,
     push_to_talk,
+    empty_turn,
     cancel,
     mode_switch,
     rapid_toggle,
@@ -397,12 +443,15 @@ CHECKS = [
 
 
 async def main() -> None:
+    global PROVIDER
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument(
         "checks", nargs="*", help="names of checks to run (default all)"
     )
     parser.add_argument("--api", default="http://localhost:3000/api")
+    parser.add_argument("--provider", default="gemini", choices=["gemini", "openai"])
     args = parser.parse_args()
+    PROVIDER = args.provider
     pcm = synthesize()
     failed = 0
     for check in CHECKS:

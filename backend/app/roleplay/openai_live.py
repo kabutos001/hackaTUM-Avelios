@@ -9,6 +9,9 @@ provider hooks differ. Two things the Live API does for us have to be done here:
   ``turn_complete`` and interruptions line up with what the student hears. Here
   the playback end is estimated from the audio sent, and the turn completes
   (and speech still counts as an interruption) until then.
+
+One thing is done here that the Gemini version does not do: a push-to-talk
+recording with no speech in it gets no reply (see ``_close_spoken_turn``).
 """
 
 import asyncio
@@ -37,6 +40,30 @@ REALTIME_SAMPLE_RATE = 24000
 # The input transcript arrives separately from the reply and can lag it. How
 # long to wait for it, after the reply finished playing, before saving the turn.
 _TRANSCRIPT_GRACE_S = 3.0
+
+# Push-to-talk. Realtime's voice detection runs there too, but only to say
+# whether the student spoke: the tap still decides where the turn ends.
+#
+# How sure the detection must be that it hears speech (0..1). Lower than in
+# hands-free: the student chose to record, and dropping what they said is worse
+# than answering a noise.
+_PTT_VAD_THRESHOLD = 0.5
+# Silence fed to the detection on "send", so that it closes the recording. It
+# has to outlast the silence that ends a stretch of speech.
+_CLOSING_SILENCE_MS = _HANDS_FREE_SILENCE_MS + 200
+# On "send", how long to wait for speech to be reported before deciding there
+# was none. It has always been reported before the tap; only empty turns wait.
+_SPEECH_GRACE_S = 0.5
+# How long the detection gets to close the recording before we close it.
+_VAD_CLOSE_S = 1.5
+
+
+async def _wait(event: asyncio.Event, timeout: float) -> bool:
+    try:
+        await asyncio.wait_for(event.wait(), timeout)
+    except asyncio.TimeoutError:
+        return False
+    return True
 
 
 class Resampler:
@@ -84,19 +111,17 @@ class OpenAIRoleplay(LiveRoleplay):
     def _session_config(self) -> dict:
         parts = _system_instruction(self.persona, self.conversation)
         audio_format = {"type": "audio/pcm", "rate": REALTIME_SAMPLE_RATE}
-        turn_detection = (
-            {
-                "type": "server_vad",
-                "silence_duration_ms": _HANDS_FREE_SILENCE_MS,
-                # Need clear speech to count as a turn (or an interruption), so
-                # room noise and speaker echo don't cut the patient off.
-                "threshold": 0.7,
-                "create_response": True,
-                "interrupt_response": True,
-            }
-            if self.hands_free
-            else None
-        )
+        turn_detection = {
+            "type": "server_vad",
+            "silence_duration_ms": _HANDS_FREE_SILENCE_MS,
+            # Hands-free needs clear speech to count as a turn (or an
+            # interruption), so room noise and speaker echo don't cut the
+            # patient off.
+            "threshold": 0.7 if self.hands_free else _PTT_VAD_THRESHOLD,
+            # Push-to-talk: speech is reported, but only "send" asks for a reply.
+            "create_response": self.hands_free,
+            "interrupt_response": self.hands_free,
+        }
         return {
             "type": "realtime",
             "instructions": "\n\n".join(p.text or "" for p in parts),
@@ -121,8 +146,18 @@ class OpenAIRoleplay(LiveRoleplay):
         # The reply being cut off was already recorded; its response.done
         # (status "cancelled") must not record it again.
         self.drop_next_done = False
-        self.awaiting_transcript = False
         self.playback_until = 0.0
+        # The student's side of the turn in progress. Voice detection commits
+        # each stretch of speech as its own item, so a turn with a pause in it
+        # is several: what was heard per item, in the order they were spoken,
+        # and the items whose transcript is still to come.
+        self.heard: dict[str, str] = {}
+        self.untranscribed: set[str] = set()
+        # What voice detection has reported: speech in the recording being
+        # made, and whether it is between stretches of speech right now.
+        self.speech_seen = asyncio.Event()
+        self.speech_idle = asyncio.Event()
+        self.speech_idle.set()
 
     async def _open_session(self) -> None:
         self.session_ready.clear()
@@ -149,6 +184,7 @@ class OpenAIRoleplay(LiveRoleplay):
 
     async def _activity_start(self, session) -> None:
         await session.input_audio_buffer.clear()
+        self.speech_seen.clear()
 
     async def _begin_turn(self, *, text: str | None = None) -> None:
         session = self.live_session
@@ -165,9 +201,39 @@ class OpenAIRoleplay(LiveRoleplay):
                     "content": [{"type": "input_text", "text": text}],
                 }
             )
-        else:
-            await session.input_audio_buffer.commit()
+        elif not await self._close_spoken_turn(session):
+            # A double tap, a tap by mistake: asked for a reply now, the
+            # patient would speak up unprompted.
+            logger.info("[roleplay:%s] No speech in the recording", self.tag)
+            self.turn_in_flight = False
+            await self._send_status("no_speech", "Didn't catch that")
+            return
         await session.response.create()
+
+    async def _close_spoken_turn(self, session) -> bool:
+        """Push-to-talk "send": close the recording. False if nobody spoke."""
+        # Voice detection closes a stretch of speech, and commits it, once it
+        # hears silence. A tap right after the last word leaves it none, and
+        # left open it reports nothing for the next recording. So give it some.
+        silence = b"\0\0" * (REALTIME_SAMPLE_RATE * _CLOSING_SILENCE_MS // 1000)
+        await session.input_audio_buffer.append(
+            audio=base64.b64encode(silence).decode()
+        )
+        heard = await _wait(self.speech_seen, _SPEECH_GRACE_S)
+        self.speech_seen.clear()
+        if not heard:
+            await session.input_audio_buffer.clear()
+            return False
+        if not await _wait(self.speech_idle, _VAD_CLOSE_S):
+            logger.warning(
+                "[roleplay:%s] Voice detection did not close the turn", self.tag
+            )
+            await session.input_audio_buffer.commit()
+        return True
+
+    async def _complete_turn(self) -> None:
+        self.heard = {}
+        await super()._complete_turn()
 
     async def _relay(self, session) -> None:
         # Ends when the connection closes; the caller reconnects.
@@ -187,15 +253,19 @@ class OpenAIRoleplay(LiveRoleplay):
                 self.output_buffer += event.delta
                 await self._send({"ai_text_chunk": self.output_buffer})
             elif kind == "input_audio_buffer.committed":
-                self.awaiting_transcript = True
+                self.untranscribed.add(event.item_id)
+                self.heard.setdefault(event.item_id, "")
             elif kind == "conversation.item.input_audio_transcription.delta":
-                self.input_buffer += event.delta
+                self.heard[event.item_id] = (
+                    self.heard.get(event.item_id, "") + event.delta
+                )
+                self.input_buffer = " ".join(filter(None, self.heard.values()))
                 await self._send({"live_transcript": self.input_buffer})
             elif kind in (
                 "conversation.item.input_audio_transcription.completed",
                 "conversation.item.input_audio_transcription.failed",
             ):
-                self.awaiting_transcript = False
+                self.untranscribed.discard(event.item_id)
                 usage = getattr(event, "usage", None)
                 if getattr(usage, "type", None) == "tokens":
                     details = usage.input_token_details
@@ -209,8 +279,15 @@ class OpenAIRoleplay(LiveRoleplay):
                         },
                     )
             elif kind == "input_audio_buffer.speech_started":
-                if self.response_active or time.monotonic() < self.playback_until:
+                self.speech_seen.set()
+                self.speech_idle.clear()
+                # Push-to-talk has no talking over the patient.
+                if self.hands_free and (
+                    self.response_active or time.monotonic() < self.playback_until
+                ):
                     await self._interrupt()
+            elif kind == "input_audio_buffer.speech_stopped":
+                self.speech_idle.set()
             elif kind == "response.done":
                 self.response_active = False
                 # A cancelled reply is billed for what it generated, too.
@@ -231,7 +308,7 @@ class OpenAIRoleplay(LiveRoleplay):
                     )
                 self.finish_task = asyncio.create_task(self._finish_after_playback())
             elif kind == "error":
-                # E.g. committing an empty push-to-talk buffer. Not fatal.
+                # Not fatal: the turn in progress may get no reply.
                 logger.warning(
                     "[roleplay:%s] Realtime error: %s", self.tag, event.error
                 )
@@ -239,7 +316,7 @@ class OpenAIRoleplay(LiveRoleplay):
     async def _finish_after_playback(self) -> None:
         await asyncio.sleep(max(0.0, self.playback_until - time.monotonic()))
         deadline = time.monotonic() + _TRANSCRIPT_GRACE_S
-        while self.awaiting_transcript and time.monotonic() < deadline:
+        while self.untranscribed and time.monotonic() < deadline:
             await asyncio.sleep(0.1)
         self.finish_task = None
         await self._complete_turn()

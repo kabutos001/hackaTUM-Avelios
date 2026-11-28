@@ -1,5 +1,7 @@
 export const INPUT_SAMPLE_RATE = 16000;
 export const MODEL_SAMPLE_RATE = 24000; // Live API output rate
+// How long "send" waits for the capture to hand over its last audio.
+export const FLUSH_TIMEOUT_MS = 200;
 
 import type { StageStatus } from './types';
 
@@ -23,6 +25,7 @@ export const WAVE_LEVEL_GAIN = 4;
 
 export const COMPOSER_PLACEHOLDER = {
   idle: 'Tap the microphone to speak, or type a question…',
+  noSpeech: "Didn't catch that. Tap the microphone to try again, or type…",
   pushToTalk: 'Recording. Tap the microphone again to send.',
   handsFree: 'Listening. Just speak.',
   processing: 'Waiting for the answer…',
