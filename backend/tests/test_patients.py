@@ -160,3 +160,11 @@ def test_report_counts_and_times_are_computed_from_the_saved_turns():
         (70.0, "good"),
         (70.0, "good"),
     ]
+
+
+def test_history_is_told_to_the_patient_and_gives_nothing_away():
+    for patient in load_patients():
+        persona = build_persona(patient)
+        assert all(line in persona for line in patient.history)
+        history = " ".join(patient.history).lower()
+        assert patient.diagnosis.lower() not in history

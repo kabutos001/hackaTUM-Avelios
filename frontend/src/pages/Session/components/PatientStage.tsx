@@ -1,29 +1,20 @@
 import FeatherIcon from '../../../components/FeatherIcon';
 import type { PatientCard } from '../../../types/api';
-import type { StageCaption, StageStatus } from '../types';
+import type { StageStatus } from '../types';
 import type { AudioQueue } from '../utils';
+import PatientRecord from './PatientRecord';
 import StageAvatar from './StageAvatar';
-import StageCaptionLine from './StageCaptionLine';
 import StagePhoto from './StagePhoto';
 import VoiceWaveform from './VoiceWaveform';
 
 interface PatientStageProps {
   patient: PatientCard | null;
   status: StageStatus;
-  caption: StageCaption | null;
-  /** How the caption names the patient. */
-  patientName: string;
   audioQueueRef: React.RefObject<AudioQueue | null>;
 }
 
 /** The patient in the room: who they are, what they are doing, how they sound. */
-export default function PatientStage({
-  patient,
-  status,
-  caption,
-  patientName,
-  audioQueueRef,
-}: PatientStageProps) {
+export default function PatientStage({ patient, status, audioQueueRef }: PatientStageProps) {
   const speaking = status === 'speaking';
 
   return (
@@ -46,9 +37,12 @@ export default function PatientStage({
         />
       </div>
 
-      <div className="mt-3 flex max-h-32 min-h-16 w-full max-w-3xl shrink-0 justify-center overflow-y-auto">
-        <StageCaptionLine caption={caption} patientName={patientName} />
-      </div>
+      {/* What is said is heard, not shown: the student has to listen. */}
+      {patient && (
+        <div className="mt-3 flex w-full shrink-0 justify-center">
+          <PatientRecord patient={patient} />
+        </div>
+      )}
     </section>
   );
 }

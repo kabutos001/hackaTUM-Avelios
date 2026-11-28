@@ -16,6 +16,8 @@ export interface PatientCard {
   difficulty: Difficulty | null;
   /** A picture of the patient in the consulting room, e.g. "/patients/maya.jpg". */
   image: string | null;
+  /** A few lines from the practice record, e.g. "Last visit two years ago." */
+  history: string[];
 }
 
 // ── Training sessions ─────────────────────────────────────────────────────────

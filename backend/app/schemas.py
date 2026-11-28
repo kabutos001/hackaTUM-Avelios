@@ -37,6 +37,7 @@ class PatientCard(BaseModel):
     trait: str | None = None
     difficulty: Literal["easy", "medium", "hard"] | None = None
     image: str | None = None
+    history: list[str] = []
 
 
 # ── Training sessions ─────────────────────────────────────────────────────────

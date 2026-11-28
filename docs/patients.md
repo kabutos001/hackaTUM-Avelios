@@ -9,20 +9,21 @@ different personalities. Replace or add to them freely.
 
 ## Fields
 
-| Field          | What it is                                                                                                                                                                                  |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`, `age`  | Shown in the picker and told to the model                                                                                                                                                   |
-| `occupation`   | Completes the sentence "You are …", e.g. `"a city bus driver"`                                                                                                                              |
-| `summary`      | One or two sentences. Shown on the picker card when there is no `quote`. **Must not give the diagnosis away.**                                                                              |
-| `quote`        | Optional. One line in the patient's own words for the picker card. Same rule: no spoilers.                                                                                                  |
-| `trait`        | Optional. A short personality tag for the card, e.g. `"Downplays everything"`                                                                                                               |
-| `difficulty`   | Optional. `easy`, `medium` or `hard`: how hard the patient is to interview. Shown on the card.                                                                                              |
-| `image`        | Optional. A picture of the patient in the consulting room, e.g. `"/patients/maya.jpg"`. The file goes in `frontend/public/patients/`. Shown on the interview screen; without one, initials. |
-| `voice`        | A Gemini Live voice name (see below)                                                                                                                                                        |
-| `openai_voice` | OpenAI Realtime voice name (optional, default `marin`; see below)                                                                                                                           |
-| `personality`  | Free text, written to the patient as "you". This is what makes the patient sound like a person.                                                                                             |
-| `facts`        | The patient's medical truth (see below)                                                                                                                                                     |
-| `diagnosis`    | The correct diagnosis. Used only for feedback; the patient model never sees it.                                                                                                             |
+| Field          | What it is                                                                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`, `age`  | Shown in the picker and told to the model                                                                                                                                                        |
+| `occupation`   | Completes the sentence "You are …", e.g. `"a city bus driver"`                                                                                                                                   |
+| `summary`      | One or two sentences. Shown on the interview screen, and on the picker card when there is no `quote`. **Must not give the diagnosis away.**                                                      |
+| `quote`        | Optional. One line in the patient's own words for the picker card. Same rule: no spoilers.                                                                                                       |
+| `trait`        | Optional. A short personality tag for the card, e.g. `"Downplays everything"`                                                                                                                    |
+| `difficulty`   | Optional. `easy`, `medium` or `hard`: how hard the patient is to interview. Shown on the card.                                                                                                   |
+| `image`        | Optional. A picture of the patient in the consulting room, e.g. `"/patients/maya.jpg"`. The file goes in `frontend/public/patients/`. Shown on the interview screen; without one, initials.      |
+| `history`      | Optional. Two or three lines from the practice record ("Last visit two years ago."). Shown on the interview screen and told to the patient. **No key facts**: the student has to find those out. |
+| `voice`        | A Gemini Live voice name (see below)                                                                                                                                                             |
+| `openai_voice` | OpenAI Realtime voice name (optional, default `marin`; see below)                                                                                                                                |
+| `personality`  | Free text, written to the patient as "you". This is what makes the patient sound like a person.                                                                                                  |
+| `facts`        | The patient's medical truth (see below)                                                                                                                                                          |
+| `diagnosis`    | The correct diagnosis. Used only for feedback; the patient model never sees it.                                                                                                                  |
 
 `quote`, `trait` and `difficulty` are for the picker only and never reach the patient
 model. The cards deliberately show no specialty: it would answer the question the student

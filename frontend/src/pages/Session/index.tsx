@@ -6,7 +6,6 @@ import { createLiveSession } from '../../api/roleplay';
 import { getTrainingSession, getTrainingSessionMessages } from '../../api/training-sessions';
 import BackLink from '../../components/BackLink';
 import TopBar from '../../components/TopBar';
-import { firstName } from '../../lib/patient';
 import type { PatientCard } from '../../types/api';
 import Composer from './components/Composer';
 import ConfirmDialog from './components/ConfirmDialog';
@@ -25,7 +24,6 @@ import {
   initialState,
   persistedToTurn,
   sessionReducer,
-  stageCaption,
   stageStatus,
   startStreamingCapture,
 } from './utils';
@@ -346,7 +344,6 @@ export default function Session() {
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
-  const patientFirstName = patient ? firstName(patient.name) : 'Your patient';
 
   return (
     <>
@@ -396,8 +393,6 @@ export default function Session() {
           <PatientStage
             patient={patient}
             status={stageStatus(state)}
-            caption={stageCaption(state)}
-            patientName={patientFirstName}
             audioQueueRef={audioQueueRef}
           />
           <ExamsPanel

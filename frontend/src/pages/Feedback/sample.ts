@@ -32,6 +32,7 @@ export const SAMPLE_REPORT: ReportData = {
       trait: 'Downplays everything',
       difficulty: 'medium',
       image: null,
+      history: [],
     },
     suspectedDiagnosis: 'Angina',
     status: 'completed',

@@ -6,7 +6,6 @@ import type {
   ExamTileState,
   SessionAction,
   SessionState,
-  StageCaption,
   StageStatus,
   TurnData,
 } from './types';
@@ -31,18 +30,6 @@ export function stageStatus(state: SessionState): StageStatus {
   if (state.phase === 'processing') return 'thinking';
   if (state.phase === 'recording') return 'listening';
   return 'ready';
-}
-
-/** The caption under the patient. Speech in progress wins; otherwise the last
- *  finished turn stays up, so a missed word can be read back. */
-export function stageCaption(state: SessionState): StageCaption | null {
-  if (state.aiText) return { speaker: 'patient', text: state.aiText, live: true };
-  if (state.liveTranscript) {
-    return { speaker: 'student', text: state.liveTranscript, live: true };
-  }
-  const last = state.turns.at(-1);
-  if (!last) return null;
-  return { speaker: last.role === 'ai' ? 'patient' : 'student', text: last.text, live: false };
 }
 
 // ── Live progress ──────────────────────────────────────────────────────────────

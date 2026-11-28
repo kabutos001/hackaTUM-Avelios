@@ -40,6 +40,9 @@ class Patient(BaseModel):
     # A picture of the patient in the consulting room, served by the frontend,
     # e.g. "/patients/maya.jpg". Without one the screens show initials.
     image: str | None = None
+    # A few lines from the practice record, shown on the interview screen and
+    # told to the patient so they agree with it. No spoilers: no key facts.
+    history: list[str] = []
     # A Gemini Live prebuilt voice name, e.g. "Charon".
     voice: str
     # An OpenAI Realtime voice name, e.g. "cedar".
@@ -102,7 +105,14 @@ def build_persona(patient: Patient) -> str:
         f"# WHO YOU ARE\n\n"
         f"You are {patient.name}, {patient.age} years old, {patient.occupation}.\n\n"
         f"# YOUR PERSONALITY\n\n{patient.personality}\n\n"
-        f"# YOUR MEDICAL FACTS\n\n{facts}\n\n"
+        + (
+            "# WHAT THE PRACTICE KNOWS ABOUT YOU\n\n"
+            + "\n".join(f"- {line}" for line in patient.history)
+            + "\n\n"
+            if patient.history
+            else ""
+        )
+        + f"# YOUR MEDICAL FACTS\n\n{facts}\n\n"
         f"# REMEMBER\n\n"
         f"Every word you say is {patient.name} talking in that room. Nothing "
         f"else is ever said: no disclaimers, no advice, no notes.\n"
