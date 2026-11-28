@@ -1,3 +1,4 @@
+import { attachBackground } from './background.js';
 import { SimliClient, LogLevel } from 'simli-client';
 const $ = id => document.getElementById(id);
 let active = null;
@@ -5,7 +6,7 @@ function status(s){$('status').textContent=s;}
 function add(who,text){if(!text)return;const p=document.createElement('p');p.textContent=who+': '+text;$('transcript').append(p);}
 function stop(message='Interview ended'){
   const s=active;active=null;
-  if(s){s.ws?.close();s.mic?.getTracks().forEach(t=>t.stop());s.ctx?.close().catch(()=>{});s.simli?.stop().catch(()=>{});}
+  if(s){s.stopBackground?.();s.ws?.close();s.mic?.getTracks().forEach(t=>t.stop());s.ctx?.close().catch(()=>{});s.simli?.stop().catch(()=>{});}
   $('start').disabled=false;$('stop').disabled=true;$('provider').disabled=false;$('placeholder').hidden=false;
   $('video').srcObject=null;$('audio').srcObject=null;status(message);
 }
@@ -37,7 +38,7 @@ async function start(){
   simli.on('stop',()=>{if(active===s)stop('Avatar session ended');});
   simli.on('speaking',()=>{if(active===s)status('Maya is speaking…');});
   simli.on('silent',()=>{if(active===s)status('Listening…');});
-  await simli.start();if(active!==s)return;$('placeholder').hidden=true;
+  await simli.start();if(active!==s)return;$('placeholder').hidden=true;s.stopBackground=attachBackground($('video'),$('composite'),$('room'),text=>{$('room-state').textContent=text;});
   const created=await json('/api/training-sessions/',{patientId:'maya',provider:$('provider').value});
   if(active!==s)return;
   const ws=new WebSocket(new URL('/api/roleplay/ws',location.href).href.replace(/^http/,'ws'));s.ws=ws;ws.binaryType='arraybuffer';
