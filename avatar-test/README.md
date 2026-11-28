@@ -1,6 +1,6 @@
 # Maya — local Simli experiment
 
-Separate Vite app on branch elina. It does not change VIP's existing frontend or backend. It uses the existing Maya patient profile and existing VIP WebSocket API. The Simli Sara preset is used as Maya's visual representation.
+Separate Vite app on branch elina. It does not change VIP's existing frontend or backend. It uses the existing Maya patient profile and existing VIP WebSocket API. The Simli Kate preset is used as Maya's visual representation.
 
 ## Run locally
 
@@ -15,3 +15,9 @@ Node >=20.9 required. Local development only: the token endpoint runs inside Vit
 Test with headphones: start, ask Maya why she came, ask about the timing and location of her pain, interrupt a reply, end. Verify the face moves, only one voice plays, the mic is released, and the patient remains consistent. Simli adds latency; measure it separately from the base voice engine. The existing server sends 24 kHz PCM; this experiment downsamples to 16 kHz before sending it to Simli. On backend truncate, the prototype clears the entire remaining avatar buffer rather than attempting sample-accurate truncation.
 
 Reference: https://github.com/simliai/create-simli-app-gemini and its browser SDK guide.
+
+## Kate and medical-room background
+
+Kate is the visual face; the patient remains Maya Hoffmann and uses her existing female voice. If you already have a local .env.local, change only SIMLI_FACE_ID to c060fe44-9b14-43e8-b92c-83a0e230db11; keep your existing API key.
+
+For a real background inside the video stream, upload a 16:9 medical-room JPG/PNG/WebP (up to 1920x1080, under 5 MB) to Simli's background assets, then put the returned asset ID in SIMLI_BACKGROUND_ID in .env.local and restart Vite. The server forwards background_id to Simli when creating a token. Without an asset ID, Kate's default background is used. See https://docs.simli.com/api-reference/trinity-2/backgrounds.md. Do not expose your key.
