@@ -21,7 +21,7 @@ export default defineConfig(({mode}) => {
           try {
             const r=await fetch('https://api.simli.ai/compose/token',{
               method:'POST',headers:{'x-simli-api-key':env.SIMLI_API_KEY,'Content-Type':'application/json'},
-              body:JSON.stringify({faceId:env.SIMLI_FACE_ID || 'f735e62c-dce7-4c0b-8e85-1c7e21774c45',maxSessionLength:600,maxIdleTime:120,handleSilence:true,streaming_width:1366,streaming_height:768}),
+              body:JSON.stringify({faceId:env.SIMLI_FACE_ID || 'c060fe44-9b14-43e8-b92c-83a0e230db11',...(env.SIMLI_BACKGROUND_ID?.trim() ? {background_id:env.SIMLI_BACKGROUND_ID.trim()} : {}),maxSessionLength:600,maxIdleTime:120,handleSilence:true,streaming_width:1366,streaming_height:768}),
               signal:AbortSignal.timeout(15000)
             });
             const data=await r.json();
