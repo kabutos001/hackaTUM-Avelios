@@ -10,11 +10,13 @@ feedback on what you found, what you missed and how you conducted the conversati
 - How to write a patient: [docs/patients.md](docs/patients.md)
 - Plan and scope: [docs/vip-plan.md](docs/vip-plan.md), [docs/vip-ideas.md](docs/vip-ideas.md)
 
+
 ## Tech stack
 
 - **Frontend**: React 19, Vite 7, TypeScript, Tailwind CSS 4
 - **Backend**: FastAPI, SQLAlchemy, Alembic, Gemini Live API (`google-genai`) or OpenAI Realtime (`openai`)
 - **Database**: PostgreSQL 16
+
 
 ## Quick start
 
