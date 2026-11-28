@@ -25,6 +25,8 @@ export interface LiveCallbacks {
   onTurnComplete: (userTranscript: string, responseText: string) => void;
   /** The user talked over the patient: stop playing queued audio now. */
   onInterrupted: () => void;
+  /** The backend cut the reply short: play only its first `audioSeconds`. */
+  onTruncate: (audioSeconds: number) => void;
   onStatus: (status: string, detail: string) => void;
   /** Backend-sent error frame (e.g. a rejected turn). Optional — callers that
    *  don't pass one simply ignore these. */
@@ -86,6 +88,8 @@ export async function createLiveSession(
         );
       } else if (data.type === 'interrupted') {
         callbacks.onInterrupted();
+      } else if (data.type === 'truncate') {
+        callbacks.onTruncate(data.audio_seconds as number);
       } else if ('error' in data) {
         callbacks.onError?.(data.error as string);
       } else if ('status' in data) {

@@ -12,6 +12,8 @@ interface ComposerProps {
   /** Hands-free: the mic stays open while `phase` is 'recording', and the mic
    *  button mutes it instead of sending a turn. */
   handsFree: boolean;
+  /** The last recording held no speech: say so where the eye already is. */
+  noSpeech: boolean;
   /** Composer contents. Owned by the session reducer so that submitting a
    *  turn moves the draft, the message list, and the phase together. */
   typedText: string;
@@ -29,6 +31,7 @@ interface ComposerProps {
 export default function Composer({
   phase,
   handsFree,
+  noSpeech,
   typedText,
   onTypedTextChange,
   onSendText,
@@ -47,7 +50,9 @@ export default function Composer({
   const placeholder = isBusy
     ? COMPOSER_PLACEHOLDER.processing
     : !isRecording
-      ? COMPOSER_PLACEHOLDER.idle
+      ? noSpeech
+        ? COMPOSER_PLACEHOLDER.noSpeech
+        : COMPOSER_PLACEHOLDER.idle
       : handsFree
         ? COMPOSER_PLACEHOLDER.handsFree
         : COMPOSER_PLACEHOLDER.pushToTalk;

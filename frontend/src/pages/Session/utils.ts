@@ -1,5 +1,5 @@
 import type { LiveProgress, TrainingSessionMessage } from '../../types/api';
-import { INPUT_SAMPLE_RATE, MODEL_SAMPLE_RATE } from './constants';
+import { FLUSH_TIMEOUT_MS, INPUT_SAMPLE_RATE, MODEL_SAMPLE_RATE } from './constants';
 import type {
   ExaminationsAction,
   ExaminationsState,
@@ -7,6 +7,7 @@ import type {
   SessionAction,
   SessionState,
   StageStatus,
+  StopCapture,
   TurnData,
 } from './types';
 
@@ -84,12 +85,20 @@ export const initialState: SessionState = {
   typedText: '',
   error: null,
   connected: false,
+  noSpeech: false,
 };
 
 export function sessionReducer(state: SessionState, action: SessionAction): SessionState {
   switch (action.type) {
     case 'SET_PHASE':
-      return { ...state, phase: action.phase };
+      // The "didn't catch that" hint lasts until the student tries again.
+      return {
+        ...state,
+        phase: action.phase,
+        noSpeech: state.noSpeech && action.phase === 'idle',
+      };
+    case 'NO_SPEECH':
+      return { ...state, phase: 'idle', noSpeech: true };
     case 'SET_CONNECTED':
       return { ...state, connected: action.value };
     case 'SET_LIVE_TRANSCRIPT':
@@ -113,6 +122,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         turns: [...state.turns, action.turn],
         typedText: '',
         phase: 'processing',
+        noSpeech: false,
       };
     case 'SET_ERROR':
       return { ...state, error: action.error };
@@ -206,7 +216,7 @@ export interface StreamingCaptureOptions {
 export async function startStreamingCapture(
   onChunk: (chunk: ArrayBuffer) => void,
   options: StreamingCaptureOptions = {}
-): Promise<() => void> {
+): Promise<StopCapture> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
       sampleRate: INPUT_SAMPLE_RATE,
@@ -228,8 +238,13 @@ export async function startStreamingCapture(
   let levelAcc = 0;
   let levelCount = 0;
   let lastLevelEmit = performance.now();
+  let flushed = () => {};
 
-  worklet.port.onmessage = (e: MessageEvent<ArrayBuffer>) => {
+  worklet.port.onmessage = (e: MessageEvent<ArrayBuffer | 'flushed'>) => {
+    if (e.data === 'flushed') {
+      flushed();
+      return;
+    }
     onChunk(e.data);
     if (options.onLevel) {
       levelAcc += rmsLevel(e.data);
@@ -246,7 +261,17 @@ export async function startStreamingCapture(
 
   source.connect(worklet);
 
-  return () => {
+  return async (flush = false) => {
+    if (flush) {
+      // The worklet posts whole 256 ms chunks. Ask for the rest, which arrives
+      // through `onChunk` like any other, so the last word is not cut off.
+      await new Promise<void>((resolve) => {
+        flushed = resolve;
+        worklet.port.postMessage('flush');
+        // A worklet that never answers must not hold up the turn.
+        setTimeout(resolve, FLUSH_TIMEOUT_MS);
+      });
+    }
     worklet.disconnect();
     source.disconnect();
     stream.getTracks().forEach((t) => t.stop());
@@ -259,7 +284,13 @@ export async function startStreamingCapture(
 export class AudioQueue {
   private ctx: AudioContext;
   private nextTime = 0;
-  private playing = new Set<AudioBufferSourceNode>();
+  // Each scheduled chunk: when it starts (context time) and how far into the
+  // reply it is (seconds of reply audio before it).
+  private playing = new Map<AudioBufferSourceNode, { startAt: number; offset: number }>();
+  // Seconds of the current reply enqueued so far.
+  private replySeconds = 0;
+  // Set when the reply was cut short: nothing of it past this point is played.
+  private cutAt: number | null = null;
   // Everything played passes through here, so `level()` can report it.
   private analyser: AnalyserNode;
   private samples: Float32Array<ArrayBuffer>;
@@ -290,22 +321,56 @@ export class AudioQueue {
     }
     const buffer = this.ctx.createBuffer(1, float32.length, MODEL_SAMPLE_RATE);
     buffer.copyToChannel(float32, 0);
+    const offset = this.replySeconds;
+    this.replySeconds += buffer.duration;
+    if (this.cutAt !== null && offset >= this.cutAt) return;
+
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(this.analyser);
     const startAt = Math.max(this.ctx.currentTime, this.nextTime);
     source.start(startAt);
     this.nextTime = startAt + buffer.duration;
-    this.playing.add(source);
+    this.playing.set(source, { startAt, offset });
     source.onended = () => this.playing.delete(source);
+  }
+
+  /**
+   * Stop the current reply `seconds` in. The model sends audio faster than it
+   * is spoken, so most of a reply is still queued here: whatever lies past
+   * that point is dropped before it is heard.
+   */
+  truncate(seconds: number): void {
+    this.cutAt = seconds;
+    let end = 0;
+    for (const [source, { startAt, offset }] of this.playing) {
+      // How much of this chunk lies before the cut.
+      const keep = Math.min(seconds - offset, source.buffer?.duration ?? 0);
+      if (keep <= 0) {
+        source.stop();
+        this.playing.delete(source);
+        continue;
+      }
+      source.stop(startAt + keep);
+      end = Math.max(end, startAt + keep);
+    }
+    // The next reply follows what was kept, not what was dropped.
+    this.nextTime = end;
+  }
+
+  /** The reply is over: the next audio to arrive belongs to a new one. */
+  endReply(): void {
+    this.replySeconds = 0;
+    this.cutAt = null;
   }
 
   /** Stop everything queued, e.g. when the user talks over the patient. Keeps
    *  the context: a new one created outside a tap would stay silent on iOS. */
   reset(): void {
-    for (const source of this.playing) source.stop();
+    for (const source of this.playing.keys()) source.stop();
     this.playing.clear();
     this.nextTime = 0;
+    this.endReply();
   }
 
   close(): void {

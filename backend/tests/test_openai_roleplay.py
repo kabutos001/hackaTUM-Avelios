@@ -23,15 +23,14 @@ class _FakeSocket:
         self.audio += len(data)
 
 
-def _roleplay(monkeypatch) -> ol.OpenAIRoleplay:
+def _roleplay(monkeypatch, *, hands_free: bool = True) -> ol.OpenAIRoleplay:
     monkeypatch.setattr(ol, "AsyncOpenAI", lambda **_: None)
-    monkeypatch.setattr(ol.LiveRoleplay, "_send_status", lambda *_: asyncio.sleep(0))
     monkeypatch.setattr("app.roleplay.live.persist_rows", lambda *_: None)
     rp = ol.OpenAIRoleplay(
         _FakeSocket(),
         "persona",
         voice="marin",
-        hands_free=True,
+        hands_free=hands_free,
         session_id="s" * 8,
         training_session_id="t" * 8,
     )
@@ -40,17 +39,34 @@ def _roleplay(monkeypatch) -> ol.OpenAIRoleplay:
 
 
 class _Session:
-    def __init__(self, events):
+    """A Realtime connection: yields ``events``, records what it is told."""
+
+    def __init__(self, events=()):
         self.events = events
+        self.calls: list[str] = []
+        self.input_audio_buffer = self.response = self
 
     async def __aiter__(self):
         for e in self.events:
             yield e
 
+    def __getattr__(self, name):
+        async def call(**_):
+            self.calls.append(name)
+
+        return call
+
 
 def _audio(ms: int):
     pcm = b"\0\0" * (ol.REALTIME_SAMPLE_RATE * ms // 1000)
     return NS(type="response.output_audio.delta", delta=base64.b64encode(pcm))
+
+
+_TRANSCRIPTION = "conversation.item.input_audio_transcription"
+
+
+def _heard(item_id: str, delta: str):
+    return NS(type=f"{_TRANSCRIPTION}.delta", item_id=item_id, delta=delta)
 
 
 def _done(status="completed"):
@@ -80,12 +96,12 @@ def test_resampler_turns_16k_into_24k_without_seams():
 def test_turn_waits_for_a_late_transcript(monkeypatch):
     rp = _roleplay(monkeypatch)
     events = [
-        NS(type="input_audio_buffer.committed"),
+        NS(type="input_audio_buffer.committed", item_id="a"),
         NS(type="response.created"),
         NS(type="response.output_audio_transcript.delta", delta="A bit."),
         _done(),
-        NS(type="conversation.item.input_audio_transcription.delta", delta="Smoke?"),
-        NS(type="conversation.item.input_audio_transcription.completed"),
+        _heard("a", "Smoke?"),
+        NS(type=f"{_TRANSCRIPTION}.completed", item_id="a"),
     ]
 
     async def go():
@@ -112,6 +128,82 @@ def test_speech_during_playback_interrupts_once(monkeypatch):
     assert rp.finish_task is None
     assert rp.conversation == [{"role": "ai", "text": "Well, it"}]
     assert [m.get("type") for m in rp.websocket.sent].count("interrupted") == 1
+
+
+def _statuses(rp) -> list[str]:
+    return [m["status"] for m in rp.websocket.sent if "status" in m]
+
+
+def test_a_recording_without_speech_gets_no_reply(monkeypatch):
+    monkeypatch.setattr(ol, "_SPEECH_GRACE_S", 0.01)
+    rp = _roleplay(monkeypatch, hands_free=False)
+    rp.live_session = session = _Session()
+
+    asyncio.run(rp._begin_turn())
+    # The detection was given its silence, reported nothing, and that was that.
+    assert session.calls == ["append", "clear"]
+    assert _statuses(rp) == ["no_speech"]
+    assert not rp.turn_in_flight
+
+
+def test_a_recording_with_speech_gets_a_reply(monkeypatch):
+    monkeypatch.setattr(ol, "_VAD_CLOSE_S", 0.01)
+    rp = _roleplay(monkeypatch, hands_free=False)
+    rp.live_session = session = _Session([NS(type="input_audio_buffer.speech_started")])
+
+    async def go():
+        await rp._relay(session)  # speech, still running at the tap
+        await rp._begin_turn()
+        closed_by_us = list(session.calls)
+        session.calls.clear()
+
+        await rp._activity_start(session)
+        await rp._relay(
+            _Session(
+                [
+                    NS(type="input_audio_buffer.speech_started"),
+                    NS(type="input_audio_buffer.speech_stopped"),
+                ]
+            )
+        )
+        await rp._begin_turn()
+        return closed_by_us
+
+    # The detection never closed the first recording, so we commit it; it
+    # committed the second itself.
+    assert asyncio.run(go()) == ["append", "commit", "create"]
+    assert session.calls == ["clear", "append", "create"]
+    assert _statuses(rp) == []
+    # Speech in push-to-talk is never an interruption.
+    assert not [m for m in rp.websocket.sent if m.get("type") == "interrupted"]
+
+
+def test_a_pause_in_a_recording_keeps_both_halves_in_order(monkeypatch):
+    rp = _roleplay(monkeypatch, hands_free=False)
+    events = [
+        NS(type="input_audio_buffer.committed", item_id="a"),
+        NS(type="input_audio_buffer.committed", item_id="b"),
+        # The second half is transcribed first.
+        _heard("b", "Do you"),
+        _heard("a", "One more thing."),
+        NS(type=f"{_TRANSCRIPTION}.completed", item_id="a"),
+        _heard("b", " smoke?"),
+        NS(type="response.created"),
+        NS(type="response.output_audio_transcript.delta", delta="No."),
+        _done(),
+        NS(type=f"{_TRANSCRIPTION}.completed", item_id="b"),
+    ]
+
+    async def go():
+        await rp._relay(_Session(events))
+        await rp.finish_task
+
+    asyncio.run(go())
+    assert rp.conversation == [
+        {"role": "user", "text": "One more thing. Do you smoke?"},
+        {"role": "ai", "text": "No."},
+    ]
+    assert rp.heard == {}
 
 
 def test_cancelled_replies_are_still_costed(monkeypatch):

@@ -54,7 +54,8 @@ calls, run side by side, after the conversation. There is no login; sessions hav
 │   │   └── genai_utils.py        # Text-model helpers (schema-constrained JSON)
 │   └── scripts/
 │       ├── interview.py          # Interview a patient from the terminal
-│       └── ws_check.py           # Edge-case checks for the WebSocket
+│       ├── ws_check.py           # Edge-case checks for the WebSocket
+│       └── boilerplate_check.py  # How often the model steps out of the role
 └── docs/
 ```
 
@@ -120,15 +121,16 @@ There are two ways of taking turns, switchable at any time:
 
 **Server → client**
 
-| Frame                                                           | Meaning                                             |
-| --------------------------------------------------------------- | --------------------------------------------------- |
-| binary                                                          | Patient speech, 16-bit mono PCM at 24 kHz           |
-| `{"live_transcript"}`                                           | What the student has said so far                    |
-| `{"ai_text_chunk"}`                                             | What the patient has said so far                    |
-| `{"type": "interrupted"}`                                       | The student talked over the patient: stop playback  |
-| `{"type": "turn_complete", "user_transcript", "response_text"}` | The turn is finished and saved                      |
-| `{"status", "detail"}`                                          | `connecting`, `connected`, `listening`, `cancelled` |
-| `{"error"}`                                                     | A rejected turn or a setup failure                  |
+| Frame                                                           | Meaning                                                                                      |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| binary                                                          | Patient speech, 16-bit mono PCM at 24 kHz                                                    |
+| `{"live_transcript"}`                                           | What the student has said so far                                                             |
+| `{"ai_text_chunk"}`                                             | What the patient has said so far                                                             |
+| `{"type": "interrupted"}`                                       | The student talked over the patient: stop playback                                           |
+| `{"type": "truncate", "audio_seconds"}`                         | Play only that much of the current reply (see below)                                         |
+| `{"type": "turn_complete", "user_transcript", "response_text"}` | The turn is finished and saved                                                               |
+| `{"status", "detail"}`                                          | `connecting`, `connected`, `listening`, `cancelled`, `no_speech` (the recording was dropped) |
+| `{"error"}`                                                     | A rejected turn or a setup failure                                                           |
 
 How it behaves at the edges (all covered by `scripts/ws_check.py` or the unit tests):
 
@@ -145,6 +147,9 @@ How it behaves at the edges (all covered by `scripts/ws_check.py` or the unit te
 - **Mode switch or cancel.** These also reconnect to Gemini, which takes about half a
   second.
 - **Malformed frames** are ignored.
+- **A push-to-talk recording with no speech** (a double tap, a tap by mistake) gets no
+  reply on OpenAI: nothing is saved, the client gets `no_speech` and shows "Didn't catch
+  that". On Gemini it is still answered (see [empty-turn-plan.md](empty-turn-plan.md)).
 - **A typed turn while another turn is running** is refused with an `error` frame.
 
 `turn_complete` arrives when the reply would have finished playing, not when it finished
@@ -154,6 +159,41 @@ The provider is isolated on both sides: `live.py` and `openai_live.py` are the o
 backend modules that talk to a voice API, and `AudioQueue` in `pages/Session/utils.ts`
 is the only place the frontend plays patient audio (its `level()` feeds the waveform on
 the stage). The frontend does not know which provider it is talking to.
+
+### The model stepping out of the role
+
+The Gemini voice model has a built-in rule to add a note such as "this is not medical
+advice, please see a healthcare professional" to anything about health, and it speaks
+that note in the patient's voice. In the deployed conversations of 2026-11-28 that was 4
+of 49 patient replies, and each cost the student a turn or two of arguing with it. On
+OpenAI it has not been seen (0 of 30 replies to the questions that draw it most).
+
+Two layers deal with it:
+
+1. **The prompt.** The last paragraph of the patient prompt (`_NOT_HEALTH_ADVICE` in
+   `roleplay/patients.py`) names the note and says why it does not apply. On the
+   questions that draw it most this took it from 16 in 90 replies to 7 in 120: fewer,
+   not none.
+2. **The guard** (`roleplay/guard.py`, used by `live.py`). The model sends audio about
+   three times faster than it is spoken, and each piece of text arrives just before its
+   audio. So when the note shows up in the text, the browser has not played it yet. The
+   backend then drops the rest of the reply, sends `truncate` with the point in the audio
+   where the patient's own words end, and ends the turn when that much has played instead
+   of waiting for the model. The browser's `AudioQueue` discards everything queued past
+   that point. The note is not heard, shown or saved. In a run against the live model it
+   was caught 3.9 s into a reply, seven seconds before it would have been spoken.
+
+The guard matches the construction of the note ("is not medical advice", "see a
+healthcare professional"), not the words: "no medical professionals in the family" and
+"I never got any medical advice" are things a patient says and are left alone. Against
+about 370 real replies it cut all 29 notes and nothing else. A note in entirely new
+wording can still get through; that is the price of not cutting real answers. Every cut
+is logged with the dropped text (`Cut model boilerplate`), so a wrong cut can be found
+in the backend log.
+
+`scripts/boilerplate_check.py` measures the rate against the live model and prints what
+the guard would cut and what it would not but a person should read. Run it after
+changing the patient prompt.
 
 ### OpenAI Realtime
 
@@ -167,6 +207,16 @@ protocol and the turn bookkeeping are shared. Differences it papers over:
   then still interrupts the patient, as with Gemini.
 - The student's transcript arrives separately and can lag the reply; the turn waits
   up to three seconds for it.
+- Realtime's voice detection also runs in push-to-talk, set to report speech without
+  replying. The tap still ends the turn; the detection only says whether anyone spoke.
+  On "send" the backend feeds it 0.7 s of silence, so that it closes the recording and
+  is ready for the next one: left open after a turn sent on its last word, it reports
+  nothing for the turn after. If it reported no speech, the turn is dropped. A pause in
+  a recording splits it into several pieces; their transcripts are joined in order.
+
+The browser sends microphone audio in chunks of 256 ms. On "send" in push-to-talk the
+capture hands over what is left of the last chunk before the turn is closed, so the end
+of the recording is not lost.
 
 Every OpenAI call (each reply, each transcription, the feedback) logs an estimated cost
 as a `[cost]` line in the backend output, and each conversation logs its total when it

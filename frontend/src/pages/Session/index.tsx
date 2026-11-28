@@ -17,7 +17,7 @@ import WelcomeCard from './components/WelcomeCard';
 import { useExaminations } from './hooks/useExaminations';
 import { useLiveProgress } from './hooks/useLiveProgress';
 import { useStudentNotes } from './hooks/useStudentNotes';
-import type { TurnData } from './types';
+import type { StopCapture, TurnData } from './types';
 import {
   AudioQueue,
   examTileState,
@@ -71,7 +71,11 @@ export default function Session() {
   // Seconds from the student's last sound to the patient's first audio.
   const [latency, setLatency] = useState<number | null>(null);
 
-  const stopStreamRef = useRef<(() => void) | null>(null);
+  const stopStreamRef = useRef<StopCapture | null>(null);
+  // True while a tap on the microphone is still being handled. Opening the
+  // microphone takes a moment, and a second tap in that moment would open it
+  // twice, leaving one copy that nothing can close.
+  const micBusyRef = useRef(false);
   const liveSessionRef = useRef<LiveSession | null>(null);
   const audioQueueRef = useRef<AudioQueue | null>(null);
   // Mic-input level history for the stage waveform. Each element is an
@@ -122,7 +126,7 @@ export default function Session() {
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      stopStreamRef.current?.();
+      void stopStreamRef.current?.();
       const session = liveSessionRef.current;
       liveSessionRef.current = null;
       session?.close();
@@ -181,12 +185,14 @@ export default function Session() {
             audioQueueRef.current?.enqueue(chunk);
           },
           onInterrupted: () => audioQueueRef.current?.reset(),
+          onTruncate: (seconds) => audioQueueRef.current?.truncate(seconds),
           onTurnComplete: (userTranscript, responseText) => {
             // A typed turn's bubble went up at submit time, and the transcript
             // here is just that same text coming back — skip it. Spoken turns
             // have no local bubble, so this is where theirs lands.
             const echoOfTypedTurn = pendingTypedTurnRef.current;
             pendingTypedTurnRef.current = false;
+            audioQueueRef.current?.endReply();
             if (userTranscript && !echoOfTypedTurn) {
               dispatch({ type: 'ADD_TURN', turn: makeTurn('user', userTranscript) });
             }
@@ -201,6 +207,8 @@ export default function Session() {
           },
           onStatus: (status) => {
             if (status === 'connected') dispatch({ type: 'SET_CONNECTED', value: true });
+            // The recording held no speech, so there will be no reply to wait for.
+            if (status === 'no_speech') dispatch({ type: 'NO_SPEECH' });
           },
           // The backend rejects a turn it can't accept (empty text, or one
           // arriving while another is still running). Surface it and hand the
@@ -221,7 +229,7 @@ export default function Session() {
             // With an open mic nobody would notice a dead socket: close the
             // mic and say so. The next tap reconnects and the backend picks
             // the conversation up from what it saved.
-            stopStreamRef.current?.();
+            void stopStreamRef.current?.();
             stopStreamRef.current = null;
             dispatch({ type: 'SET_CONNECTED', value: false });
             dispatch({ type: 'SET_PHASE', phase: 'idle' });
@@ -267,9 +275,11 @@ export default function Session() {
     }
   }, []);
 
-  const stopMic = useCallback(() => {
-    stopStreamRef.current?.();
+  /** Close the mic. With `flush`, resolves once its last audio has gone out. */
+  const stopMic = useCallback(async (flush = false) => {
+    const stop = stopStreamRef.current;
     stopStreamRef.current = null;
+    await stop?.(flush);
   }, []);
 
   /**
@@ -277,31 +287,39 @@ export default function Session() {
    * recording, then send it.
    */
   const handleMicToggle = useCallback(async () => {
-    if (state.phase === 'idle') {
-      dispatch({ type: 'SET_ERROR', error: null });
-      // Don't let the tail of the last reply play into the new recording.
-      audioQueueRef.current?.reset();
+    if (micBusyRef.current) return;
+    micBusyRef.current = true;
+    try {
+      if (state.phase === 'idle') {
+        dispatch({ type: 'SET_ERROR', error: null });
+        // Don't let the tail of the last reply play into the new recording.
+        audioQueueRef.current?.reset();
 
-      const session = await ensureLiveSession();
-      if (!session) return;
-      if (!(await startMic())) return;
-      if (!handsFree) session.sendActivityStart();
-      dispatch({ type: 'SET_PHASE', phase: 'recording' });
-    } else if (state.phase === 'recording') {
-      stopMic();
-      if (handsFree) {
-        dispatch({ type: 'SET_PHASE', phase: 'idle' });
-      } else {
-        liveSessionRef.current?.sendActivityEnd();
-        lastInputAtRef.current = performance.now();
-        dispatch({ type: 'SET_PHASE', phase: 'processing' });
+        const session = await ensureLiveSession();
+        if (!session) return;
+        if (!(await startMic())) return;
+        if (!handsFree) session.sendActivityStart();
+        dispatch({ type: 'SET_PHASE', phase: 'recording' });
+      } else if (state.phase === 'recording') {
+        if (handsFree) {
+          await stopMic();
+          dispatch({ type: 'SET_PHASE', phase: 'idle' });
+        } else {
+          // The end of the recording has to arrive before the turn is closed.
+          await stopMic(true);
+          liveSessionRef.current?.sendActivityEnd();
+          lastInputAtRef.current = performance.now();
+          dispatch({ type: 'SET_PHASE', phase: 'processing' });
+        }
       }
+    } finally {
+      micBusyRef.current = false;
     }
   }, [state.phase, handsFree, ensureLiveSession, startMic, stopMic]);
 
   /** Switch between hands-free and push-to-talk. Closes the mic either way. */
   const handleToggleHandsFree = useCallback(() => {
-    stopMic();
+    void stopMic();
     audioQueueRef.current?.reset();
     pendingTypedTurnRef.current = false;
     liveSessionRef.current?.setHandsFree(!handsFree);
@@ -333,7 +351,7 @@ export default function Session() {
   }, [state.typedText, state.phase, ensureLiveSession]);
 
   const handleCancel = useCallback(() => {
-    stopMic();
+    void stopMic();
     liveSessionRef.current?.sendCancel();
     audioQueueRef.current?.reset();
     pendingTypedTurnRef.current = false;
@@ -343,7 +361,6 @@ export default function Session() {
   }, [stopMic]);
 
   // ── Render ──────────────────────────────────────────────────────────────────
-
 
   return (
     <>
@@ -422,6 +439,7 @@ export default function Session() {
         <Composer
           phase={state.phase}
           handsFree={handsFree}
+          noSpeech={state.noSpeech}
           typedText={state.typedText}
           onTypedTextChange={(text) => dispatch({ type: 'SET_TYPED_TEXT', text })}
           onSendText={() => void handleSendText()}

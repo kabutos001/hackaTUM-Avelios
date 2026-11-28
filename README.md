@@ -10,13 +10,11 @@ feedback on what you found, what you missed and how you conducted the conversati
 - How to write a patient: [docs/patients.md](docs/patients.md)
 - Plan and scope: [docs/vip-plan.md](docs/vip-plan.md), [docs/vip-ideas.md](docs/vip-ideas.md)
 
-
 ## Tech stack
 
 - **Frontend**: React 19, Vite 7, TypeScript, Tailwind CSS 4
 - **Backend**: FastAPI, SQLAlchemy, Alembic, Gemini Live API (`google-genai`) or OpenAI Realtime (`openai`)
 - **Database**: PostgreSQL 16
-
 
 ## Quick start
 
@@ -63,17 +61,18 @@ Open the `https://…trycloudflare.com` address it prints. Any other HTTPS tunne
 
 ## Commands
 
-| Where       | Command                                                   | What it does                            |
-| ----------- | --------------------------------------------------------- | --------------------------------------- |
-| `backend/`  | `uv run pytest`                                           | Run tests                               |
-| `backend/`  | `uv run python -m scripts.interview frank "Hello"`        | Interview a patient from the terminal   |
-| `backend/`  | `uv run python -m scripts.ws_check`                       | Edge-case checks for the live WebSocket |
-| `backend/`  | `make format` / `make lint`                               | Ruff                                    |
-| `backend/`  | `uv run alembic revision --autogenerate -m "description"` | Create a migration                      |
-| `frontend/` | `npm run build`                                           | Type-check and build                    |
-| `frontend/` | `npm run lint` / `npm run format`                         | ESLint / Prettier                       |
+| Where       | Command                                                   | What it does                                |
+| ----------- | --------------------------------------------------------- | ------------------------------------------- |
+| `backend/`  | `uv run pytest`                                           | Run tests                                   |
+| `backend/`  | `uv run python -m scripts.interview frank "Hello"`        | Interview a patient from the terminal       |
+| `backend/`  | `uv run python -m scripts.ws_check`                       | Edge-case checks for the live WebSocket     |
+| `backend/`  | `uv run python -m scripts.boilerplate_check`              | How often the patient steps out of the role |
+| `backend/`  | `make format` / `make lint`                               | Ruff                                        |
+| `backend/`  | `uv run alembic revision --autogenerate -m "description"` | Create a migration                          |
+| `frontend/` | `npm run build`                                           | Type-check and build                        |
+| `frontend/` | `npm run lint` / `npm run format`                         | ESLint / Prettier                           |
 
-The two scripts need the backend running and use the real model. `ws_check` synthesizes
+`interview` and `ws_check` need the backend running; all three use the real model. `ws_check` synthesizes
 speech with the macOS `say` command.
 
 ## Environment variables

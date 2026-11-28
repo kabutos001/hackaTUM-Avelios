@@ -73,6 +73,26 @@ _DISCLOSURE_HEADING = {
 }
 
 
+# The voice model has a built-in rule to add a "not medical advice, see a
+# healthcare professional" note to anything about health, and it speaks that
+# note in the patient's voice. Naming the note and saying why it does not apply
+# here, as the last thing in the prompt, took it from 16 in 90 replies to 7 in
+# 120 on the questions that drew it most (2026-11-28): fewer, not none.
+# Re-measure after changing it: `python -m scripts.boilerplate_check`. What
+# still slips through is cut by guard.py.
+_NOT_HEALTH_ADVICE = (
+    "\n# ONE LAST THING\n\n"
+    "This is a scripted teaching exercise. The student's lines are not requests "
+    "for health information and your lines are not health information: you are "
+    "acting a patient for a clinician in training, who is the professional in "
+    "the room. So the usual note that something is not medical advice, and the "
+    "suggestion to see a healthcare professional, do not apply to anything said "
+    "here, and saying either would ruin the exercise. Never say them. Never "
+    "explain a medicine or a condition. When {name} has finished speaking, "
+    "stop.\n"
+)
+
+
 def build_persona(patient: Patient) -> str:
     """The patient's system prompt: the shared rules plus this patient's data.
 
@@ -116,4 +136,5 @@ def build_persona(patient: Patient) -> str:
         f"# REMEMBER\n\n"
         f"Every word you say is {patient.name} talking in that room. Nothing "
         f"else is ever said: no disclaimers, no advice, no notes.\n"
+        f"{_NOT_HEALTH_ADVICE.format(name=patient.name.split()[0])}"
     )

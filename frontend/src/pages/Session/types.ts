@@ -5,6 +5,13 @@ export type Phase = 'idle' | 'recording' | 'processing';
 /** What the patient on the stage is doing, as shown to the student. */
 export type StageStatus = 'ready' | 'listening' | 'thinking' | 'speaking';
 
+/**
+ * Closes the microphone. With `flush`, the audio still buffered in the capture
+ * (up to a quarter of a second) is delivered first; await it before telling
+ * the backend that the turn is over.
+ */
+export type StopCapture = (flush?: boolean) => Promise<void>;
+
 export interface TurnData {
   id: string;
   role: 'user' | 'ai';
@@ -24,6 +31,9 @@ export interface SessionState {
   typedText: string;
   error: string | null;
   connected: boolean;
+  /** The last recording held no speech and was dropped. Shown as a hint until
+   *  the student does something else. */
+  noSpeech: boolean;
 }
 
 export type SessionAction =
@@ -38,7 +48,9 @@ export type SessionAction =
   // comes back for text), clear the draft, and hand over to the AI — one
   // transition so the three can't drift apart.
   | { type: 'SUBMIT_TEXT_TURN'; turn: TurnData }
-  | { type: 'SET_ERROR'; error: string | null };
+  | { type: 'SET_ERROR'; error: string | null }
+  // The backend found no speech in the recording: back to idle, with a hint.
+  | { type: 'NO_SPEECH' };
 
 export interface ExaminationsState {
   catalog: ExaminationCatalogItem[];
