@@ -89,3 +89,8 @@ speech with the macOS `say` command.
 | `APP_ENV`           | backend  | `development` shows exception messages in 500 responses                    |
 | `VITE_API_URL`      | frontend | Optional. Backend URL including `/api`. Unset = same origin via proxy.     |
 | `VITE_PROXY_TARGET` | frontend | Optional. Where the dev server forwards `/api` (default `localhost:3000`). |
+
+## Deployment
+
+Render (backend + Postgres, optionally frontend) via `render.yaml`; frontend can
+alternatively go on Vercel. See [docs/deployment.md](docs/deployment.md).

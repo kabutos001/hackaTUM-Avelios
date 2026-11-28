@@ -1,0 +1,47 @@
+# Render Blueprint — deploys the whole VIP stack (see docs/deployment.md).
+# Render dashboard → New → Blueprint → pick this repo. Secrets marked
+# `sync: false` are asked for once on first deploy.
+
+databases:
+  - name: vip-db
+    plan: free
+    databaseName: vip
+    user: vip
+
+services:
+  # FastAPI backend (HTTP + WebSocket for the live voice roleplay).
+  - type: web
+    name: vip-backend
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: vip-db
+          property: connectionString
+      - key: CORS_ORIGIN
+        sync: false # e.g. https://vip-frontend.onrender.com or your Vercel URL
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: APP_ENV
+        value: production
+
+  # React SPA as a static site (alternative: Vercel, see docs/deployment.md).
+  - type: web
+    name: vip-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        sync: false # e.g. https://vip-backend.onrender.com/api
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
