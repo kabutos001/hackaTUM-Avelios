@@ -10,11 +10,22 @@ _DEFAULT_PROMPTS_DIR = Path(__file__).parent / "prompts"
 _DEFAULT_PATIENTS_DIR = Path(__file__).parent / "patients"
 
 
+def _normalize_db_url(url: str) -> str:
+    """Hosts like Render hand out ``postgres://`` / ``postgresql://`` URLs, which
+    SQLAlchemy maps to psycopg2. We ship psycopg 3, so pin the driver."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix) :]
+    return url
+
+
 class Settings:
     def __init__(self) -> None:
-        self.database_url = os.getenv(
-            "DATABASE_URL",
-            "postgresql+psycopg://postgres:postgres@localhost:5432/template_db",
+        self.database_url = _normalize_db_url(
+            os.getenv(
+                "DATABASE_URL",
+                "postgresql+psycopg://postgres:postgres@localhost:5432/template_db",
+            )
         )
         self.cors_origin = os.getenv("CORS_ORIGIN", "http://localhost:5173")
         self.app_env = os.getenv("APP_ENV")
