@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { createTrainingSession, getPatients } from '../../api/training-sessions';
+import FeatherIcon from '../../components/FeatherIcon';
+import TopBar from '../../components/TopBar';
 import type { PatientCard, Provider } from '../../types/api';
+import PatientTile from './components/PatientTile';
 import ProviderToggle from './components/ProviderToggle';
 
 export default function Home() {
@@ -33,25 +36,48 @@ export default function Home() {
   };
 
   return (
-    <div className="mx-auto flex max-w-md flex-col gap-4 px-4 py-8">
-      <h1 className="text-2xl font-bold text-gray-900">Who would you like to see?</h1>
-      <ProviderToggle value={provider} onChange={setProvider} disabled={startingId !== null} />
-      {error && <p className="text-sm text-red-700">{error}</p>}
-      {patients === null && !error && <p className="text-sm text-gray-500">Loading…</p>}
-      {patients?.map((patient) => (
-        <button
-          key={patient.id}
-          onClick={() => void handleStart(patient.id)}
-          disabled={startingId !== null}
-          className="hover:border-vip-purple cursor-pointer rounded-xl border border-gray-200 bg-white px-4 py-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <p className="text-base font-semibold text-gray-900">
-            {patient.name}, {patient.age}
+    <>
+      <TopBar
+        left={
+          <>
+            <span className="bg-vip-mint text-vip-ink flex h-9 w-9 items-center justify-center rounded-md">
+              <FeatherIcon name="activity" size={20} />
+            </span>
+            <span className="text-lg font-bold text-white">
+              VIP <span className="text-vip-muted font-medium">· Virtual Interview Patient</span>
+            </span>
+          </>
+        }
+        right={
+          <ProviderToggle value={provider} onChange={setProvider} disabled={startingId !== null} />
+        }
+      />
+      <main className="min-h-0 flex-1 overflow-auto">
+        <div className="mx-auto max-w-7xl px-8 py-10">
+          <h1 className="text-4xl font-bold">
+            Choose a <span className="text-vip-mint">patient</span> to interview.
+          </h1>
+          <p className="text-vip-muted mt-2">
+            Each patient has a full history, a personality of their own, and a story they only tell
+            when asked.
           </p>
-          <p className="mt-1 text-sm text-gray-600">{patient.summary}</p>
-          {startingId === patient.id && <p className="mt-2 text-xs text-gray-400">Starting…</p>}
-        </button>
-      ))}
-    </div>
+
+          {error && <p className="text-vip-coral mt-6 text-sm">{error}</p>}
+          {patients === null && !error && <p className="text-vip-muted mt-6 text-sm">Loading…</p>}
+
+          <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {patients?.map((patient) => (
+              <PatientTile
+                key={patient.id}
+                patient={patient}
+                starting={startingId === patient.id}
+                disabled={startingId !== null}
+                onStart={() => void handleStart(patient.id)}
+              />
+            ))}
+          </div>
+        </div>
+      </main>
+    </>
   );
 }

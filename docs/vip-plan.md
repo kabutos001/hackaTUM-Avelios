@@ -11,22 +11,22 @@ Last updated 2026-11-28.
 
 ## 1. Decisions so far
 
-| Decision                                    | Detail                                                                                                                              |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Narrow scope                                | One convincing, stable patient interaction. This replaces the earlier aim of treating every "nice to have" as baseline.             |
-| One user journey                            | Pick a patient → history-taking conversation → suspected diagnosis → feedback                                                       |
-| One patient per conversation                | No relatives, no second speaker, no phone-call mode                                                                                 |
-| Personality through prompts                 | No trust scores, thresholds or state management. Test first how well the model reacts to empathy and conversation style on its own. |
-| Nothing scripted                            | Fixed symptoms and history, free wording and reactions. No timed or triggered events.                                               |
-| At least two patients with the same disease | Different personalities and individual symptom patterns                                                                             |
-| Simple feedback                             | What was found, what was missed, how the conversation was conducted                                                                 |
-| Testing over features                       | A reliable live demo matters more than any extra feature                                                                            |
-| Team of four                                | Work is split into four lanes (§7)                                                                                                  |
-| Avatar is owned separately                  | One teammate builds it. This plan only keeps the door open for it (§4).                                                             |
-| Demo cases are owned separately             | Teammates are writing them: cases an audience can follow, where a good history leads to a reasoned diagnosis.                       |
-| Mobile is in scope                          | The session screen is built phone-first (§5)                                                                                        |
-| ElevenLabs, Simli or similar may be added   | Still being tested and procured. **Not available yet.** Nothing may depend on them; voice and avatar stay swappable (§4).           |
-| Stay on Gemini Live for now                 | It works today and is the measured baseline                                                                                         |
+| Decision                                    | Detail                                                                                                                                        |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Narrow scope                                | One convincing, stable patient interaction. This replaces the earlier aim of treating every "nice to have" as baseline.                       |
+| One user journey                            | Pick a patient → history-taking conversation → suspected diagnosis → feedback                                                                 |
+| One patient per conversation                | No relatives, no second speaker, no phone-call mode                                                                                           |
+| Personality through prompts                 | No trust scores, thresholds or state management. Test first how well the model reacts to empathy and conversation style on its own.           |
+| Nothing scripted                            | Fixed symptoms and history, free wording and reactions. No timed or triggered events.                                                         |
+| At least two patients with the same disease | Different personalities and individual symptom patterns                                                                                       |
+| Simple feedback                             | What was found, what was missed, how the conversation was conducted                                                                           |
+| Testing over features                       | A reliable live demo matters more than any extra feature                                                                                      |
+| Team of four                                | Work is split into four lanes (§7)                                                                                                            |
+| Avatar is owned separately                  | One teammate builds it. This plan only keeps the door open for it (§4).                                                                       |
+| Demo cases are owned separately             | Teammates are writing them: cases an audience can follow, where a good history leads to a reasoned diagnosis.                                 |
+| Mobile is deferred                          | Decided 2026-11-28 with the frontend overhaul: the screens are built for a desktop browser first. §5 stays as the list of what a phone needs. |
+| ElevenLabs, Simli or similar may be added   | Still being tested and procured. **Not available yet.** Nothing may depend on them; voice and avatar stay swappable (§4).                     |
+| Stay on Gemini Live for now                 | It works today and is the measured baseline                                                                                                   |
 
 ## 2. Status
 
@@ -50,7 +50,9 @@ Last updated 2026-11-28.
 
 **Not done yet:**
 
-- The look and feel of the screens, and testing on a real phone (audio unlock, echo).
+- The phone layouts, and testing on a real phone (audio unlock, echo). The desktop look is
+  built ([frontend-overhaul.md](frontend-overhaul.md)).
+- The model calls behind the extra report blocks (same document).
 - Prompt polish and the real demo cases.
 - The avatar.
 - Emotional voice has to come from the prompt: the model rejects the dedicated setting.
@@ -60,9 +62,9 @@ Last updated 2026-11-28.
 **During the conversation, only the live voice model runs.** Nothing else sits between
 the student finishing a sentence and the patient starting to answer.
 
-- Automatic voice detection is on by default ("hands-free"), which gives natural
-  interruptions. When the student interrupts, the client flushes queued audio. Push-to-talk
-  is a toggle for loud rooms, and typing is the fallback.
+- Push-to-talk is the default (decided 2026-11-28). Automatic voice detection
+  ("hands-free") is a switch next to the microphone and gives natural interruptions: when
+  the student interrupts, the client flushes queued audio. Typing is the fallback.
 - The patient is defined by a **prompt built from data**: a list of fixed medical facts
   and a personality description. The facts are the only medical truth the patient may
   state. How the patient words them, what they play down, and how they react to the
@@ -106,7 +108,8 @@ Open points to check once a vendor is chosen:
 
 ## 5. Mobile
 
-The session screen is designed for a phone first and scales up. Known constraints:
+Deferred: the screens are desktop-first for now. Known constraints for when the phone
+layouts are built:
 
 | Constraint                                                   | Consequence                                                                                                       |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |

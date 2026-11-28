@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router';
 
 import type { LiveSession } from '../../api/roleplay';
 import { createLiveSession } from '../../api/roleplay';
 import { getTrainingSession, getTrainingSessionMessages } from '../../api/training-sessions';
-import ChatBottomBar from './components/ChatBottomBar';
+import BackLink from '../../components/BackLink';
+import TopBar from '../../components/TopBar';
+import { firstName } from '../../lib/patient';
+import type { PatientCard } from '../../types/api';
 import type { ChatMessageData } from './components/ChatMessage';
 import ChatMessage from './components/ChatMessage';
+import Composer from './components/Composer';
 import ConfirmDialog from './components/ConfirmDialog';
+import InterviewClock from './components/InterviewClock';
+import PatientStage from './components/PatientStage';
 import WelcomeCard from './components/WelcomeCard';
 import type { TurnData } from './types';
 import {
@@ -16,6 +21,7 @@ import {
   initialState,
   persistedToTurn,
   sessionReducer,
+  stageStatus,
   startStreamingCapture,
 } from './utils';
 
@@ -52,7 +58,10 @@ export default function Session() {
   const [state, dispatch] = useReducer(sessionReducer, initialState);
   const [showWelcome, setShowWelcome] = useState(true);
   const [confirmEnd, setConfirmEnd] = useState(false);
-  const [patientName, setPatientName] = useState<string | null>(null);
+  const [patient, setPatient] = useState<PatientCard | null>(null);
+  // When the interview began (epoch ms): the welcome card's Start, or the
+  // first saved turn when coming back to a session.
+  const [startedAt, setStartedAt] = useState<number | null>(null);
   // Hands-free: the mic stays open and the server detects turns, so the
   // student can talk over the patient. Push-to-talk is the loud-room fallback.
   const [handsFree, setHandsFree] = useState(false);
@@ -63,7 +72,7 @@ export default function Session() {
   const liveSessionRef = useRef<LiveSession | null>(null);
   const audioQueueRef = useRef<AudioQueue | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
-  // Mic-input level history for the recording waveform. Each element is an
+  // Mic-input level history for the stage waveform. Each element is an
   // RMS level in 0..1 emitted ~every 60 ms by `startStreamingCapture`.
   const levelsRef = useRef<number[]>([]);
   // Set while a typed turn is in flight. The backend seeds its input buffer
@@ -75,12 +84,12 @@ export default function Session() {
   // Latency bookkeeping: when the student last made a sound (spoke, stopped a
   // recording or sent text), and whether the reply to it has started yet.
   const lastInputAtRef = useRef(0);
-  const replyStartedRef = useRef(true);
+  const replyStartedRef = useRef(false);
 
   useEffect(() => {
     if (!trainingSessionId) return;
     getTrainingSession(trainingSessionId)
-      .then((session) => setPatientName(session.patient?.name ?? null))
+      .then((session) => setPatient(session.patient))
       .catch(() => {});
   }, [trainingSessionId]);
 
@@ -98,6 +107,7 @@ export default function Session() {
         if (turns.length === 0) return;
         dispatch({ type: 'LOAD_PERSISTED_TURNS', turns });
         setShowWelcome(false);
+        setStartedAt(new Date(turns[0].timestamp).getTime());
       })
       .catch((err: unknown) => {
         console.warn('[chat] Failed to load persisted messages:', err);
@@ -143,7 +153,8 @@ export default function Session() {
           onLiveTranscript: (text) => dispatch({ type: 'SET_LIVE_TRANSCRIPT', text }),
           onAiTextChunk: (text) => dispatch({ type: 'SET_AI_TEXT', text }),
           onAudioChunk: (chunk) => {
-            if (!replyStartedRef.current) {
+            // `lastInputAtRef` is 0 until the student has made a sound.
+            if (!replyStartedRef.current && lastInputAtRef.current) {
               replyStartedRef.current = true;
               setLatency((performance.now() - lastInputAtRef.current) / 1000);
             }
@@ -322,12 +333,12 @@ export default function Session() {
 
     // Ephemeral live transcript (user still speaking)
     if (state.liveTranscript) {
-      list.push({ id: 'live-transcript', type: 'user', text: state.liveTranscript });
+      list.push({ id: 'live-transcript', type: 'user', text: state.liveTranscript, live: true });
     }
 
     // Ephemeral AI text (streaming response)
     if (state.aiText) {
-      list.push({ id: 'ai-text-chunk', type: 'ai', text: state.aiText });
+      list.push({ id: 'ai-text-chunk', type: 'ai', text: state.aiText, live: true });
     }
 
     return list;
@@ -335,102 +346,109 @@ export default function Session() {
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
-  const headerSlot = document.getElementById('navbar-right');
+  const patientFirstName = patient ? firstName(patient.name) : 'Your patient';
 
   return (
-    <div className="flex h-full">
-      {/* Welcome card overlay */}
-      {showWelcome && <WelcomeCard onStart={() => setShowWelcome(false)} />}
+    <>
+      <TopBar
+        left={<BackLink to="/">All patients</BackLink>}
+        center={<>Interview{patient && <span className="text-vip-mint"> · {patient.name}</span>}</>}
+        right={
+          <>
+            <InterviewClock startedAt={startedAt} />
+            {latency !== null && (
+              <span
+                className="border-vip-line bg-vip-panel rounded-md border px-3 py-1.5 text-white tabular-nums"
+                title="Time to the patient's first sound"
+              >
+                Response {latency.toFixed(1)} s
+              </span>
+            )}
+          </>
+        }
+      />
+
+      {showWelcome && (
+        <WelcomeCard
+          patient={patient}
+          onStart={() => {
+            setShowWelcome(false);
+            setStartedAt(Date.now());
+          }}
+        />
+      )}
 
       {confirmEnd && (
         <ConfirmDialog
-          title="End session?"
+          title="End interview?"
           description="You will be asked for your suspected diagnosis next."
-          confirmLabel="End session"
+          confirmLabel="End interview"
           // Unmounting closes the mic, the socket and the audio queue.
           onConfirm={() => navigate(`/session/${trainingSessionId}/diagnosis`)}
           onCancel={() => setConfirmEnd(false)}
         />
       )}
 
-      {/* Top bar actions (portalled into shared header) */}
-      {headerSlot &&
-        createPortal(
-          <>
-            {latency !== null && (
-              <span className="text-xs text-gray-400" title="Time to the patient's first sound">
-                {latency.toFixed(1)} s
-              </span>
-            )}
-            <button
-              role="switch"
-              aria-checked={handsFree}
-              onClick={handleToggleHandsFree}
-              className="flex cursor-pointer items-center gap-2 text-xs font-medium text-gray-700"
-            >
-              <span
-                className={`relative h-5 w-9 rounded-full transition-colors ${handsFree ? 'bg-vip-purple' : 'bg-gray-300'}`}
-              >
-                <span
-                  className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${handsFree ? 'translate-x-4' : ''}`}
-                />
-              </span>
-              Hands-free
-            </button>
-            <button
-              onClick={() => setConfirmEnd(true)}
-              className="bg-vip-purple cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
-            >
-              End
-            </button>
-          </>,
-          headerSlot
-        )}
-
-      {/* Main chat area */}
-      <div className="relative flex min-w-0 flex-1 flex-col">
-        {/* Messages with dotted background */}
-        <div className="flex-1 overflow-y-auto bg-[radial-gradient(circle,#d1d5db_1px,transparent_1px)] bg-size-[24px_24px] px-4 py-6 sm:px-8">
-          <div className="mx-auto flex max-w-2xl flex-col gap-5">
-            {messages.length === 0 ? (
-              <p className="pt-16 text-center text-sm text-gray-500">
-                {patientName ?? 'Your patient'} is waiting. Tap the microphone and start the
-                conversation, or type.
-              </p>
-            ) : (
-              messages.map((msg) => <ChatMessage key={msg.id} message={msg} />)
-            )}
-            <div ref={messagesEndRef} />
-          </div>
-        </div>
-
-        {/* Error banner */}
-        {state.error && (
-          <div className="mx-6 mb-2 flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            <span className="flex-1">{state.error}</span>
-            <button
-              onClick={() => dispatch({ type: 'SET_ERROR', error: null })}
-              className="shrink-0 cursor-pointer text-red-400 hover:text-red-600"
-              aria-label="Dismiss error"
-            >
-              &times;
-            </button>
-          </div>
-        )}
-
-        {/* Bottom bar */}
-        <ChatBottomBar
-          phase={state.phase}
-          handsFree={handsFree}
-          liveTranscript={state.liveTranscript}
-          typedText={state.typedText}
-          onTypedTextChange={(text) => dispatch({ type: 'SET_TYPED_TEXT', text })}
-          onSendText={() => void handleSendText()}
-          onMicToggle={() => void handleMicToggle()}
-          onCancel={handleCancel}
+      <main className="flex min-h-0 flex-1 gap-6 p-6">
+        <PatientStage
+          patient={patient}
+          status={stageStatus(state)}
           levelsRef={levelsRef}
+          audioQueueRef={audioQueueRef}
         />
-      </div>
-    </div>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <div className="min-h-0 flex-1 overflow-y-auto px-2">
+            <div className="flex flex-col gap-5 py-4">
+              {startedAt !== null && (
+                <p className="text-vip-muted text-center text-xs">
+                  Interview started{' '}
+                  {new Date(startedAt).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </p>
+              )}
+              {messages.length === 0 ? (
+                <p className="text-vip-muted pt-16 text-center text-sm">
+                  {patientFirstName} is waiting. Tap the microphone and start the conversation, or
+                  type.
+                </p>
+              ) : (
+                messages.map((msg) => (
+                  <ChatMessage key={msg.id} message={msg} patientName={patientFirstName} />
+                ))
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+          </div>
+
+          {state.error && (
+            <div className="border-vip-coral/40 bg-vip-coral/10 text-vip-coral flex items-start gap-2 rounded-lg border px-4 py-2 text-sm">
+              <span className="flex-1">{state.error}</span>
+              <button
+                onClick={() => dispatch({ type: 'SET_ERROR', error: null })}
+                className="shrink-0 cursor-pointer hover:text-white"
+                aria-label="Dismiss error"
+              >
+                &times;
+              </button>
+            </div>
+          )}
+
+          <Composer
+            phase={state.phase}
+            handsFree={handsFree}
+            typedText={state.typedText}
+            onTypedTextChange={(text) => dispatch({ type: 'SET_TYPED_TEXT', text })}
+            onSendText={() => void handleSendText()}
+            onMicToggle={() => void handleMicToggle()}
+            onCancel={handleCancel}
+            onToggleHandsFree={handleToggleHandsFree}
+            onEnd={() => setConfirmEnd(true)}
+          />
+        </div>
+      </main>
+    </>
   );
 }

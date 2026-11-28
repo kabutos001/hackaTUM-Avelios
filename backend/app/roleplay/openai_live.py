@@ -30,7 +30,7 @@ from .live import (
 
 logger = logging.getLogger(__name__)
 
-REALTIME_MODEL = "gpt-realtime"
+REALTIME_MODEL = "gpt-realtime-2.1"
 TRANSCRIBE_MODEL = "gpt-4o-mini-transcribe"
 # Realtime's only PCM rate, for input and output alike.
 REALTIME_SAMPLE_RATE = 24000

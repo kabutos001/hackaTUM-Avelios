@@ -1,5 +1,7 @@
 // ── Patients ──────────────────────────────────────────────────────────────────
 
+export type Difficulty = 'easy' | 'medium' | 'hard';
+
 /** What the student may see of a patient before talking to them. */
 export interface PatientCard {
   id: string;
@@ -7,6 +9,11 @@ export interface PatientCard {
   age: number;
   occupation: string;
   summary: string;
+  /** A line in the patient's own words, for the picker card. */
+  quote: string | null;
+  /** Personality tag, e.g. "Downplays everything". */
+  trait: string | null;
+  difficulty: Difficulty | null;
 }
 
 // ── Training sessions ─────────────────────────────────────────────────────────
@@ -45,6 +52,42 @@ export interface FeedbackFact {
   fact: string;
   /** True when the fact matters for reaching the diagnosis. */
   key: boolean;
+  /** Missed facts: how it slipped past, e.g. "Never asked." */
+  note?: string;
+  /** Missed facts: a question that would have brought it out. */
+  tryQuestion?: string;
+}
+
+/** A count out of a total, with one sentence of comment. */
+export interface FeedbackTally {
+  count: number;
+  total: number;
+  comment: string;
+}
+
+export type CoverageStatus = 'covered' | 'partly' | 'missed';
+
+export interface FeedbackChecklistItem {
+  label: string;
+  status: CoverageStatus;
+  note: string;
+}
+
+export type FeedbackTone = 'neutral' | 'good' | 'warn';
+
+/** A stretch of the conversation. Seconds count from the first turn. */
+export interface FeedbackTimelinePhase {
+  label: string;
+  note?: string;
+  startSeconds: number;
+  endSeconds: number;
+  tone: FeedbackTone;
+}
+
+export interface FeedbackTimelineMarker {
+  atSeconds: number;
+  kind: 'good' | 'missed';
+  label: string;
 }
 
 export interface Feedback {
@@ -56,6 +99,19 @@ export interface Feedback {
   missed: FeedbackFact[];
   wentWell: string[];
   toImprove: string[];
+
+  // The backend does not produce the fields below yet (docs/frontend-overhaul.md).
+  // Each block of the report shows only when its field is present.
+  openQuestions?: FeedbackTally;
+  cuesFollowedUp?: FeedbackTally;
+  /** A structured scheme the history is checked against, e.g. SOCRATES. */
+  checklist?: { title: string; items: FeedbackChecklistItem[] };
+  bestMoment?: { atSeconds: number; text: string };
+  timeline?: {
+    phases: FeedbackTimelinePhase[];
+    markers: FeedbackTimelineMarker[];
+    comment: string;
+  };
 }
 
 export type TrainingSessionMessageRole = 'user' | 'ai' | 'system';

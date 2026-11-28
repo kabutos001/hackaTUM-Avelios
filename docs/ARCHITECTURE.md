@@ -22,6 +22,10 @@ The user journey is four screens:
 3. **Name a suspected diagnosis** (`/session/:id/diagnosis`).
 4. **Read the feedback** (`/session/:id/feedback`).
 
+The screens are described in [frontend-overhaul.md](frontend-overhaul.md): a dark,
+desktop-first layout with the patient on a stage next to the transcript, and a report
+screen. Each page renders the shared `TopBar` itself.
+
 During the conversation only the live voice model runs. The feedback is one separate
 model call after the conversation. There is no login; sessions have no owner.
 
@@ -72,7 +76,7 @@ cannot blurt out what it was never told.
 | Method | Path                                   | Purpose                                             |
 | ------ | -------------------------------------- | --------------------------------------------------- |
 | GET    | `/api/health`                          | Liveness                                            |
-| GET    | `/api/patients/`                       | Patient cards (name, age, summary; no facts)        |
+| GET    | `/api/patients/`                       | Patient cards (name, age, quote, trait; no facts)   |
 | POST   | `/api/training-sessions/`              | Create a session for `{patientId, provider?}`       |
 | GET    | `/api/training-sessions/`              | List sessions, newest first                         |
 | GET    | `/api/training-sessions/{id}`          | One session, with its patient card                  |
@@ -93,9 +97,10 @@ for the whole conversation.
 
 There are two ways of taking turns, switchable at any time:
 
-- **Hands-free** (default). The microphone stays open, the Live API detects when the
-  student starts and stops speaking, and speaking over the patient interrupts them.
-- **Push-to-talk.** The client marks where each turn starts and ends. For loud rooms.
+- **Push-to-talk** (default). The client marks where each turn starts and ends: tap the
+  microphone to record, tap again to send.
+- **Hands-free.** The microphone stays open, the Live API detects when the student starts
+  and stops speaking, and speaking over the patient interrupts them.
 
 **Client → server**
 
@@ -142,8 +147,8 @@ generating.
 
 The provider is isolated on both sides: `live.py` and `openai_live.py` are the only
 backend modules that talk to a voice API, and `AudioQueue` in `pages/Session/utils.ts`
-is the only place the frontend plays patient audio. The frontend does not know which
-provider it is talking to.
+is the only place the frontend plays patient audio (its `level()` feeds the waveform on
+the stage). The frontend does not know which provider it is talking to.
 
 ### OpenAI Realtime
 
@@ -171,6 +176,12 @@ transcript and the suspected diagnosis. The model decides which facts came out, 
 the diagnosis fits, and how the conversation was conducted. Which facts were missed is
 computed in code from the patient file. The result is stored in
 `training_session_reports`.
+
+The report screen can show more than this call returns: open-question and cue counts, a
+checklist such as SOCRATES, a "try this question" per missed fact, a best moment and a
+timeline. Those are optional fields of `Feedback` in `frontend/src/types/api.ts`; a block
+appears when its field is in the payload. Which calls produce them is not decided yet
+([frontend-overhaul.md](frontend-overhaul.md)).
 
 ## Data model
 

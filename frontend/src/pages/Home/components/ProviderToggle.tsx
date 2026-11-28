@@ -9,9 +9,9 @@ interface Props {
 
 export default function ProviderToggle({ value, onChange, disabled }: Props) {
   return (
-    <div role="radiogroup" aria-label="Model" className="flex items-center gap-2 text-sm">
-      <span className="text-gray-500">Model</span>
-      <div className="flex rounded-lg border border-gray-200 bg-white p-0.5">
+    <div role="radiogroup" aria-label="Voice model" className="flex items-center gap-3">
+      <span>Voice model</span>
+      <div className="border-vip-line bg-vip-panel flex rounded-lg border p-0.5">
         {PROVIDERS.map(({ id, label }) => (
           <button
             key={id}
@@ -19,8 +19,8 @@ export default function ProviderToggle({ value, onChange, disabled }: Props) {
             aria-checked={value === id}
             onClick={() => onChange(id)}
             disabled={disabled}
-            className={`cursor-pointer rounded-md px-3 py-1 transition-colors disabled:cursor-not-allowed ${
-              value === id ? 'bg-vip-purple text-white' : 'text-gray-700 hover:bg-gray-100'
+            className={`cursor-pointer rounded-md px-3 py-1 font-medium transition-colors disabled:cursor-not-allowed ${
+              value === id ? 'bg-vip-lilac text-vip-ink' : 'text-vip-muted hover:text-white'
             }`}
           >
             {label}

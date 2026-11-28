@@ -29,14 +29,34 @@ PRICES: dict[str, dict[str, float]] = {
         "text_out": 16.00,
         "audio_out": 64.00,
     },
+    "gpt-realtime-2.1": {
+        "text_in": 4.00,
+        "cached_text_in": 0.40,
+        "audio_in": 32.00,
+        "cached_audio_in": 0.40,
+        "text_out": 24.00,
+        "audio_out": 64.00,
+    },
+    "gpt-realtime-2.1-mini": {
+        "text_in": 0.60,
+        "cached_text_in": 0.06,
+        "audio_in": 10.00,
+        "cached_audio_in": 0.30,
+        "text_out": 2.40,
+        "audio_out": 20.00,
+    },
     "gpt-4o-mini-transcribe": {"text_in": 1.25, "audio_in": 3.00, "text_out": 5.00},
     "gpt-4.1-mini": {"text_in": 0.40, "cached_text_in": 0.10, "text_out": 1.60},
 }
 
 
 def cost(model: str, tokens: dict[str, int]) -> float:
-    """USD for ``tokens`` (keys as in ``PRICES``). Unknown models cost 0."""
-    prices = PRICES.get(model, {})
+    """USD for ``tokens`` (keys as in ``PRICES``). An unknown model counts as 0
+    and logs a warning, so a model switch can't silently stop the count."""
+    prices = PRICES.get(model)
+    if prices is None:
+        logger.warning("[cost] no prices for %r: add it to app/costs.py", model)
+        return 0.0
     return sum(prices.get(kind, 0.0) * n for kind, n in tokens.items()) / 1e6
 
 

@@ -1,5 +1,8 @@
 export type Phase = 'idle' | 'recording' | 'processing';
 
+/** What the patient on the stage is doing, as shown to the student. */
+export type StageStatus = 'ready' | 'listening' | 'thinking' | 'speaking';
+
 export interface TurnData {
   id: string;
   role: 'user' | 'ai';

@@ -33,6 +33,9 @@ class PatientCard(BaseModel):
     age: int
     occupation: str
     summary: str
+    quote: str | None = None
+    trait: str | None = None
+    difficulty: Literal["easy", "medium", "hard"] | None = None
 
 
 # ── Training sessions ─────────────────────────────────────────────────────────

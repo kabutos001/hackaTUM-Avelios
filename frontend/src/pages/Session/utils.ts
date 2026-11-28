@@ -1,6 +1,6 @@
 import type { TrainingSessionMessage } from '../../types/api';
 import { INPUT_SAMPLE_RATE, MODEL_SAMPLE_RATE } from './constants';
-import type { SessionAction, SessionState, TurnData } from './types';
+import type { SessionAction, SessionState, StageStatus, TurnData } from './types';
 
 // Convert a persisted message row into the in-memory turn shape. System
 // messages are dropped — none are written today, and the chat UI has no place
@@ -13,6 +13,15 @@ export function persistedToTurn(m: TrainingSessionMessage): TurnData | null {
     text: m.text,
     timestamp: m.createdAt,
   };
+}
+
+/** What the stage shows. A reply in progress wins: in hands-free the mic stays
+ *  open (`recording`) while the patient speaks. */
+export function stageStatus(state: SessionState): StageStatus {
+  if (state.aiText) return 'speaking';
+  if (state.phase === 'processing') return 'thinking';
+  if (state.phase === 'recording') return 'listening';
+  return 'ready';
 }
 
 // ── Reducer ────────────────────────────────────────────────────────────────────
@@ -202,11 +211,26 @@ export class AudioQueue {
   private ctx: AudioContext;
   private nextTime = 0;
   private playing = new Set<AudioBufferSourceNode>();
+  // Everything played passes through here, so `level()` can report it.
+  private analyser: AnalyserNode;
+  private samples: Float32Array<ArrayBuffer>;
 
   /** Construct inside a tap handler: iOS only lets audio start from a gesture. */
   constructor() {
     this.ctx = new AudioContext({ sampleRate: MODEL_SAMPLE_RATE });
     void this.ctx.resume();
+    this.analyser = this.ctx.createAnalyser();
+    this.analyser.fftSize = 1024;
+    this.analyser.connect(this.ctx.destination);
+    this.samples = new Float32Array(this.analyser.fftSize);
+  }
+
+  /** How loud the patient is right now (RMS, 0..1). Drives the stage waveform. */
+  level(): number {
+    this.analyser.getFloatTimeDomainData(this.samples);
+    let sumSquares = 0;
+    for (const v of this.samples) sumSquares += v * v;
+    return Math.sqrt(sumSquares / this.samples.length);
   }
 
   enqueue(pcmBytes: ArrayBuffer): void {
@@ -219,7 +243,7 @@ export class AudioQueue {
     buffer.copyToChannel(float32, 0);
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
-    source.connect(this.ctx.destination);
+    source.connect(this.analyser);
     const startAt = Math.max(this.ctx.currentTime, this.nextTime);
     source.start(startAt);
     this.nextTime = startAt + buffer.duration;

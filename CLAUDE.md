@@ -206,7 +206,7 @@ export interface ApiErrorResponse {
 | Pydantic models (Python)             | PascalCase            | `CreateTeamMemberRequest`   |
 | Database columns                     | snake_case            | `git_handle`                |
 | Frontend camelCase fields            | camelCase             | `gitHandle`                 |
-| CSS classes                          | kebab-case (Tailwind) | `bg-vip-purple`             |
+| CSS classes                          | kebab-case (Tailwind) | `bg-vip-mint`               |
 
 A folder is named for what it exports: PascalCase when it exports one component via `index.tsx` (imported as `<TopicSelection />`), lowercase when it only groups siblings.
 
@@ -258,7 +258,13 @@ A folder is named for what it exports: PascalCase when it exports one component 
 
 - Use Tailwind CSS utility classes
 - Font: Plus Jakarta Sans (via `font-sans` class)
-- Custom theme values are defined in `index.css` using the `@theme` directive
+- Custom theme values are defined in `index.css` using the `@theme` directive. The app is
+  dark only: navy surfaces (`vip-bg`, `vip-panel`, `vip-inset`, `vip-line`), `vip-mint` for
+  primary actions and "covered", `vip-coral` for "missed" and ending, `vip-amber` for "partly"
+- Every page renders `<TopBar left center right />` (`src/components/TopBar.tsx`) and then a
+  `<main>`; there is no shared layout with a portal
+- For geometry that depends on data (meters, gauges, waveforms, timelines) draw an SVG and
+  set attributes, instead of reaching for inline styles
 - Keep components small; extract new functionality to new components
 - When you are declaring types needed in the component, extract them to a separate `types.ts` file in the directory next to the component itself
 - When you are declaring constants needed in the component, extract them to a separate `constants.ts` file in the directory next to the component itself

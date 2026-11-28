@@ -32,6 +32,11 @@ class Patient(BaseModel):
     occupation: str
     # Shown on the patient picker. Must not give the diagnosis away.
     summary: str
+    # Picker-only extras: a line in the patient's words, a personality tag and
+    # a difficulty. Never put in the prompt; like `summary`, no spoilers.
+    quote: str | None = None
+    trait: str | None = None
+    difficulty: Literal["easy", "medium", "hard"] | None = None
     # A Gemini Live prebuilt voice name, e.g. "Charon".
     voice: str
     # An OpenAI Realtime voice name, e.g. "cedar".

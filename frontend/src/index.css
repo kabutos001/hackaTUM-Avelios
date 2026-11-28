@@ -2,8 +2,8 @@
 
 @font-face {
   font-family: 'Plus Jakarta Sans';
-  src: url('./fonts/plus-jakarta-sans-v12-latin-regular.woff2') format('woff2');
-  font-weight: 400;
+  src: url('./fonts/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 200 800;
   font-style: normal;
   font-display: swap;
 }
@@ -11,7 +11,41 @@
 @theme {
   --font-sans: 'Plus Jakarta Sans', sans-serif;
 
-  --color-vip-purple: #7f56d9;
-  /* Pale purple for icon circles and selected tiles. */
-  --color-vip-tile-purple: #f4ebff;
+  /* Navy, three steps: page, panel, and wells inside a panel. */
+  --color-vip-bg: #060e2b;
+  --color-vip-panel: #0f1b4b;
+  --color-vip-inset: #0a1438;
+  --color-vip-line: #1e2d68;
+  /* Secondary text on navy, and text on the light surfaces below. */
+  --color-vip-muted: #a4b0d6;
+  --color-vip-ink: #0a1233;
+
+  /* Mint: primary actions, "covered", the patient speaking. */
+  --color-vip-mint: #2ee6b6;
+  /* Coral: "missed", ending the interview, recording. */
+  --color-vip-coral: #ff7d70;
+  /* Amber: "partly", medium difficulty. */
+  --color-vip-amber: #ffc857;
+  /* Speech bubbles: the patient's and the student's. */
+  --color-vip-lilac: #e9edff;
+  --color-vip-blue: #1f3a96;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background:
+      radial-gradient(
+        50rem 30rem at 100% 100%,
+        color-mix(in srgb, var(--color-vip-mint) 9%, transparent),
+        transparent
+      ),
+      var(--color-vip-bg);
+    background-attachment: fixed;
+    color: white;
+    -webkit-font-smoothing: antialiased;
+  }
 }

@@ -117,8 +117,14 @@ def test_speech_during_playback_interrupts_once(monkeypatch):
 def test_cancelled_replies_are_still_costed(monkeypatch):
     rp = _roleplay(monkeypatch)
     asyncio.run(rp._relay(_Session([NS(type="response.created"), _done("cancelled")])))
-    # 200 text + 800 cached text + 10 text out + 500 audio out, at gpt-realtime prices
-    expected = (200 * 4 + 800 * 0.4 + 10 * 16 + 500 * 64) / 1e6
+    # 200 text + 800 cached text + 10 text out + 500 audio out
+    p = ol.costs.PRICES[ol.REALTIME_MODEL]
+    expected = (
+        200 * p["text_in"]
+        + 800 * p["cached_text_in"]
+        + 10 * p["text_out"]
+        + 500 * p["audio_out"]
+    ) / 1e6
     assert abs(rp.cost_usd - expected) < 1e-9
 
 
