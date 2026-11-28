@@ -48,6 +48,9 @@ CHECKLIST = [
     ("Severity", "how bad it is"),
 ]
 
+# More cues than this crowd the report's timeline; the prompt asks for the clearest.
+_MAX_CUES = 5
+
 
 # ── What the models return ────────────────────────────────────────────────────
 #
@@ -314,7 +317,7 @@ def build_payload(
         )
         for cue in conduct.cues
         if said_by(cue.turn, "ai")
-    ]
+    ][:_MAX_CUES]
     if cues:
         payload["cuesFollowedUp"] = {
             "count": sum(followed_up for _, followed_up in cues),

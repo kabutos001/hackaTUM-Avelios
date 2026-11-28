@@ -59,3 +59,30 @@ export function downloadText(filename: string, text: string): void {
   link.click();
   URL.revokeObjectURL(url);
 }
+
+// Rough width of one character of a `text-xs` label, and the space kept between labels.
+const LABEL_CHAR_PX = 6.6;
+const LABEL_GAP_PX = 10;
+
+export interface PlacedLabel {
+  x: number;
+  row: number;
+  /** Set to the left of its marker, because it would run off the right edge. */
+  flip: boolean;
+}
+
+/** Spread timeline labels over as few rows as possible without letting any two overlap.
+ *  `texts` and `positions` (in px) are in the same order, sorted by time. */
+export function placeLabels(texts: string[], positions: number[], width: number): PlacedLabel[] {
+  const rowEnds: number[] = [];
+  return texts.map((text, i) => {
+    const x = positions[i];
+    const labelWidth = text.length * LABEL_CHAR_PX;
+    const flip = x + labelWidth > width && x - labelWidth >= 0;
+    const left = flip ? x - labelWidth : x;
+    let row = rowEnds.findIndex((end) => end + LABEL_GAP_PX <= left);
+    if (row === -1) row = rowEnds.push(0) - 1;
+    rowEnds[row] = left + labelWidth;
+    return { x, row, flip };
+  });
+}

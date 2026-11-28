@@ -1,13 +1,14 @@
 import { clock } from '../../../lib/clock';
 import type { Feedback, FeedbackTimelineMarker, FeedbackTimelinePhase } from '../../../types/api';
 import { MARKER_FILL, PANEL, PHASE_TONE } from '../constants';
+import { useWidth } from '../hooks/useWidth';
+import { placeLabels } from '../utils';
 
-// Vertical layout of the drawing, in px: two rows of marker labels, then the bar.
-const MARKER_ROWS = [14, 34];
-const BAR_Y = 46;
+// Vertical layout of the drawing, in px: rows of marker labels, then the bar.
+const ROW_HEIGHT = 18;
+const FIRST_ROW_Y = 13;
+const BAR_GAP = 6;
 const BAR_HEIGHT = 12;
-// Past this share of the width a label is set to the left of its marker.
-const FLIP_AT = 0.7;
 
 interface TimelineProps {
   timeline: NonNullable<Feedback['timeline']>;
@@ -18,25 +19,41 @@ interface TimelineProps {
 export default function Timeline({ timeline, className }: TimelineProps) {
   const end = Math.max(1, ...timeline.phases.map((phase) => phase.endSeconds));
   const percent = (seconds: number) => `${(seconds / end) * 100}%`;
+  const [ref, width] = useWidth<SVGSVGElement>();
+  const markers = [...timeline.markers].sort((a, b) => a.atSeconds - b.atSeconds);
+  const placed = placeLabels(
+    markers.map(markerText),
+    markers.map((marker) => (marker.atSeconds / end) * width),
+    width
+  );
+  const rows = Math.max(1, ...placed.map((label) => label.row + 1));
+  const barY = FIRST_ROW_Y + (rows - 1) * ROW_HEIGHT + BAR_GAP;
 
   return (
     <section className={`${PANEL} ${className}`}>
       <h2 className="text-xl font-bold">How the conversation went</h2>
-      <svg className="mt-4 h-16 w-full" role="img" aria-label="Timeline of the conversation">
-        {timeline.markers.map((marker, i) => (
-          <MarkerLabel
-            key={i}
-            marker={marker}
-            x={percent(marker.atSeconds)}
-            y={MARKER_ROWS[i % MARKER_ROWS.length]}
-            flip={marker.atSeconds / end > FLIP_AT}
-          />
-        ))}
+      <svg
+        ref={ref}
+        height={barY + BAR_HEIGHT}
+        className="mt-4 w-full"
+        role="img"
+        aria-label="Timeline of the conversation"
+      >
+        {width > 0 &&
+          markers.map((marker, i) => (
+            <MarkerLabel
+              key={i}
+              marker={marker}
+              x={placed[i].x}
+              y={FIRST_ROW_Y + placed[i].row * ROW_HEIGHT}
+              flip={placed[i].flip}
+            />
+          ))}
         {timeline.phases.map((phase, i) => (
           <rect
             key={i}
             x={percent(phase.startSeconds)}
-            y={BAR_Y}
+            y={barY}
             width={percent(phase.endSeconds - phase.startSeconds)}
             height={BAR_HEIGHT}
             rx="2"
@@ -57,9 +74,13 @@ export default function Timeline({ timeline, className }: TimelineProps) {
 
 interface MarkerLabelProps {
   marker: FeedbackTimelineMarker;
-  x: string;
+  x: number;
   y: number;
   flip: boolean;
+}
+
+function markerText(marker: FeedbackTimelineMarker): string {
+  return `▼ ${marker.label} ${clock(marker.atSeconds)}`;
 }
 
 function MarkerLabel({ marker, x, y, flip }: MarkerLabelProps) {

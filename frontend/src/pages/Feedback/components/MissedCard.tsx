@@ -45,11 +45,12 @@ function MissedRow({ fact }: { fact: FeedbackFact }) {
       </div>
       {hasHint && (
         <p className="text-vip-muted leading-relaxed">
-          {fact.note}{' '}
-          {fact.tryQuestion && (
+          {fact.tryQuestion ? (
             <>
               <span className="font-bold text-white">Try:</span> “{fact.tryQuestion}”
             </>
+          ) : (
+            fact.note
           )}
         </p>
       )}

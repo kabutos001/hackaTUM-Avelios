@@ -20,7 +20,7 @@ Return JSON with these fields.
 - `partly`: the right organ system or a closely related condition, or the right diagnosis listed among several.
 - `incorrect`: anything else, including no real answer.
 
-`diagnosis_comment` — one or two sentences to the student. Say which findings from the history point to the actual diagnosis, and if they were wrong or vague, what should have steered them there.
+`diagnosis_comment` — one sentence to the student, at most 25 words. Say which findings from the history point to the actual diagnosis, and if they were wrong or vague, what should have steered them there.
 
 `missed_hints` — one entry for every fact that is **not** in `found_fact_numbers`, and none for the facts that are:
 

@@ -9,9 +9,9 @@ Point at moments by turn number in the fields that ask for one. In everything yo
 
 Return JSON with these fields.
 
-`went_well` — up to three things the student did well in how they conducted the conversation.
+`went_well` — up to two things the student did well in how they conducted the conversation.
 
-`to_improve` — up to three things to do better next time. Start each with a short instruction of a few words that stands on its own as a sentence ("Follow the cue."), then say what to do, with the moment it applies to.
+`to_improve` — up to three things to do better next time. Start each with a short instruction of a few words that stands on its own as a sentence ("Follow the cue."), then say what to do, with the moment it applies to, in one more sentence. At most 25 words per entry.
 
 For `went_well` and `to_improve`, judge the conduct of the conversation: introducing themselves, open versus closed questions, letting the patient finish, picking up on cues and vague answers, empathy, plain language instead of jargon, structure, summarising, asking about the patient's own worries. Address the student as "you" and name a concrete moment from the transcript where possible. Do not pad: if only one thing went well, give one.
 
@@ -22,9 +22,9 @@ For `went_well` and `to_improve`, judge the conduct of the conversation: introdu
 
 Leave out turns that only greet, explain or acknowledge.
 
-`open_questions_comment` — one or two short sentences to the student on their mix of open and closed questions and what it did to the patient's answers.
+`open_questions_comment` — one short sentence to the student on their mix of open and closed questions and what it did to the patient's answers.
 
-`cues` — the moments where the patient hinted at something without saying it: a worry, a feeling, a symptom played down, a remark like "my wife made me come". One entry per cue, and only real ones; an empty list is fine.
+`cues` — the moments where the patient hinted at something without saying it: a worry, a feeling, a symptom played down, a remark like "my wife made me come". One entry per cue, and only real ones: at most five, the clearest. An empty list is fine.
 
 - `turn` — the patient's turn.
 - `label` — two to four words for what was hinted at.
@@ -35,7 +35,7 @@ Leave out turns that only greet, explain or acknowledge.
 `best_moment` — the student's single best question or response.
 
 - `turn` — the student's turn.
-- `text` — one or two sentences that quote it briefly and say what it achieved. If nothing in the conversation deserves it, give an empty string.
+- `text` — one sentence, at most 25 words, that quotes it briefly and say what it achieved. If nothing in the conversation deserves it, give an empty string.
 
 `phases` — the conversation as two to five stretches, in order, that together cover every turn from the first to the last without gaps or overlaps:
 
@@ -44,4 +44,4 @@ Leave out turns that only greet, explain or acknowledge.
 - `tone` — `good` for a stretch that went notably well, `warn` for one that went poorly (for example a run of yes/no questions), otherwise `neutral`.
 - `note` — at most six words on what stood out, not a sentence ("a run of yes/no questions"), or an empty string.
 
-`timeline_comment` — one or two sentences to the student on the order and flow of the conversation.
+`timeline_comment` — one short sentence to the student on the order and flow of the conversation.

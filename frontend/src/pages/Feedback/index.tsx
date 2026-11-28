@@ -113,10 +113,6 @@ export default function Feedback() {
               .{' '}
               {feedback.missed.length > 0 ? 'Here’s what stayed hidden.' : 'Nothing stayed hidden.'}
             </h1>
-            <p className="text-vip-muted mt-2">
-              Feedback is generated from your transcript and compared with the full case. Hidden
-              facts are revealed now that the interview is over.
-            </p>
           </div>
 
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">

@@ -29,9 +29,7 @@ export default function ExamsPanel({
       <div>
         <h2 className="text-vip-muted text-xs font-bold tracking-widest uppercase">Examinations</h2>
         <p className="text-vip-muted mt-1 text-xs">
-          An examination unlocks when you say you want to do it, e.g. “let me take your blood
-          pressure”. Only what you ask for is examined. Click a finished one to see its result
-          again.
+          Say what you want to examine to unlock it, e.g. “let me take your blood pressure”.
         </p>
         <div className="mt-3">
           <ExamTiles

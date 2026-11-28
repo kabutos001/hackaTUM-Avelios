@@ -39,6 +39,9 @@ export const PHASE_TONE: Record<FeedbackTone, { fill: string; dot: string }> = {
 
 export const MARKER_FILL = { good: 'fill-vip-mint', missed: 'fill-vip-coral' };
 
+// The report keeps praise short: the best moment plus this many points.
+export const MAX_WENT_WELL = 2;
+
 export const COUNT_WORD = ['', 'One thing', 'Two things', 'Three things'];
 
 // A meter shows one segment per item up to this many, and four above it.

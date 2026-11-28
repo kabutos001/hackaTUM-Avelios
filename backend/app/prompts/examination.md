@@ -11,9 +11,10 @@ Rules:
 - Do not make the case obvious. Many findings in a real patient are normal; report them as normal. Abnormal findings appear only where this diagnosis would really cause them, and they should make sense only together with what the patient said. If this examination is typically unremarkable for this condition at this moment (for example a resting ECG between episodes of exertional chest pain), report it as unremarkable.
 - Reflect the patient's known conditions and habits where they would show (for example a known high blood pressure, or a long smoking history).
 - No entry called impression, summary, conclusion, interpretation or assessment.
+- Keep it short. A `value` is a few words or a number, not a sentence. Fold normal findings the doctor did not specifically ask about into one entry ("Rest of the examination": "unremarkable").
 - Use English and standard units, written with their proper symbols (°C, µmol/L).
 
-Return JSON with one field, `findings`: a list of 1 to 12 entries, as many as the request needs, each with
+Return JSON with one field, `findings`: a list of 1 to 8 entries, as few as the request needs, each with
 
 - `label` — what was measured or examined, e.g. "Blood pressure", "Heart sounds", "Haemoglobin".
 - `value` — the result, e.g. "152/94 mmHg", "S1 and S2 normal, no murmur", "14.2 g/dL (13.5–17.5)". For lab values give the reference range in brackets.

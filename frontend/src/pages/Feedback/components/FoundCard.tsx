@@ -1,6 +1,6 @@
 import { clock } from '../../../lib/clock';
 import type { Feedback, FeedbackFact } from '../../../types/api';
-import { PANEL } from '../constants';
+import { MAX_WENT_WELL, PANEL } from '../constants';
 import KeyPill from './KeyPill';
 
 interface FoundCardProps {
@@ -10,7 +10,8 @@ interface FoundCardProps {
 
 /** What came out in the conversation, and what the student did well. */
 export default function FoundCard({ feedback, className }: FoundCardProps) {
-  const { found, wentWell, bestMoment } = feedback;
+  const { found, bestMoment } = feedback;
+  const wentWell = feedback.wentWell.slice(0, MAX_WENT_WELL);
 
   return (
     <section className={`${PANEL} flex flex-col ${className}`}>
@@ -20,7 +21,7 @@ export default function FoundCard({ feedback, className }: FoundCardProps) {
           Nothing from the patient’s history came out in the conversation.
         </p>
       ) : (
-        <ul className="mt-4 flex flex-col gap-3">
+        <ul className="mt-4 mb-5 grid gap-2 sm:grid-cols-2">
           {found.map((fact) => (
             <FoundRow key={fact.topic} fact={fact} />
           ))}
@@ -59,13 +60,12 @@ export default function FoundCard({ feedback, className }: FoundCardProps) {
 
 function FoundRow({ fact }: { fact: FeedbackFact }) {
   return (
-    <li className="flex gap-3 text-sm">
-      <span className="text-vip-mint font-bold">✓</span>
-      <p>
-        <span className="font-bold">{fact.topic}</span>
+    <li className="bg-vip-inset rounded-md px-3 py-2 text-sm">
+      <p className="font-bold">
+        <span className="text-vip-mint">✓</span> {fact.topic}
         {fact.key && <KeyPill />}
-        <span className="text-vip-muted block">{fact.fact}</span>
       </p>
+      <p className="text-vip-muted mt-0.5 text-xs leading-snug">{fact.fact}</p>
     </li>
   );
 }
