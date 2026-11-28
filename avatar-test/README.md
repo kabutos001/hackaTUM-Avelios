@@ -1,0 +1,17 @@
+# Maya — local Simli experiment
+
+Separate Vite app on branch elina. It does not change VIP's existing frontend or backend. It uses the existing Maya patient profile and existing VIP WebSocket API. The Simli Sara preset is used as Maya's visual representation.
+
+## Run locally
+
+1. From the repository root, configure backend/.env using backend/.env.example with your existing Gemini or OpenAI key, if not already configured. Start VIP's backend and PostgreSQL: `docker compose up --build postgres backend`. Keep it running (port 3000).
+2. In another terminal: `cd avatar-test`, `cp .env.example .env.local`. Set SIMLI_API_KEY locally. Never commit this file.
+3. Run `npm install` and `npm run dev`. Open http://127.0.0.1:5174 and click Start interview. Allow the mic.
+4. Select Gemini or OpenAI before starting. Stop the interview to release both connections.
+
+Node >=20.9 required. Local development only: the token endpoint runs inside Vite's development server and intentionally is not included in a static production build. It is not intended to be publicly exposed. Simli session limited to 10 minutes and 2 minutes idle.
+
+## Validation
+Test with headphones: start, ask Maya why she came, ask about the timing and location of her pain, interrupt a reply, end. Verify the face moves, only one voice plays, the mic is released, and the patient remains consistent. Simli adds latency; measure it separately from the base voice engine. The existing server sends 24 kHz PCM; this experiment downsamples to 16 kHz before sending it to Simli. On backend truncate, the prototype clears the entire remaining avatar buffer rather than attempting sample-accurate truncation.
+
+Reference: https://github.com/simliai/create-simli-app-gemini and its browser SDK guide.
