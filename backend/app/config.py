@@ -1,0 +1,30 @@
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+_DEFAULT_PROMPTS_DIR = Path(__file__).parent / "prompts"
+_DEFAULT_PATIENTS_DIR = Path(__file__).parent / "patients"
+
+
+class Settings:
+    def __init__(self) -> None:
+        self.database_url = os.getenv(
+            "DATABASE_URL",
+            "postgresql+psycopg://postgres:postgres@localhost:5432/template_db",
+        )
+        self.cors_origin = os.getenv("CORS_ORIGIN", "http://localhost:5173")
+        self.app_env = os.getenv("APP_ENV")
+        self.gemini_api_key = os.getenv("GEMINI_API_KEY", "")
+        self.openai_api_key = os.getenv("OPENAI_API_KEY", "")
+        self.prompts_dir = Path(os.getenv("PROMPTS_DIR", str(_DEFAULT_PROMPTS_DIR)))
+        self.patients_dir = Path(os.getenv("PATIENTS_DIR", str(_DEFAULT_PATIENTS_DIR)))
+
+    def api_key(self, provider: str) -> str:
+        return self.openai_api_key if provider == "openai" else self.gemini_api_key
+
+
+settings = Settings()

@@ -1,0 +1,101 @@
+"""Patients: fixed medical facts plus a personality, one JSON file each.
+
+A patient file is the whole definition of a patient — see ``docs/patients.md``.
+Files are read on every call rather than cached, so editing one takes effect on
+the next session without a restart.
+"""
+
+from typing import Literal
+
+from pydantic import BaseModel
+
+from ..config import settings
+
+
+class Fact(BaseModel):
+    topic: str
+    fact: str
+    # How readily the patient shares this:
+    #   offers  — brings it up on an open question
+    #   asked   — only when the student asks about this topic
+    #   guarded — plays it down first; the truth needs a direct or tactful question
+    disclosure: Literal["offers", "asked", "guarded"] = "asked"
+    # True when the fact matters for reaching the diagnosis.
+    key: bool = False
+
+
+class Patient(BaseModel):
+    # The file name without its extension; set by the loader.
+    id: str = ""
+    name: str
+    age: int
+    occupation: str
+    # Shown on the patient picker. Must not give the diagnosis away.
+    summary: str
+    # A Gemini Live prebuilt voice name, e.g. "Charon".
+    voice: str
+    # An OpenAI Realtime voice name, e.g. "cedar".
+    openai_voice: str = "marin"
+    personality: str
+    facts: list[Fact]
+    # Never shown to the patient model; used only for feedback.
+    diagnosis: str
+
+
+def load_patients() -> list[Patient]:
+    return [
+        Patient.model_validate_json(path.read_text()).model_copy(
+            update={"id": path.stem}
+        )
+        for path in sorted(settings.patients_dir.glob("*.json"))
+    ]
+
+
+def get_patient(patient_id: str | None) -> Patient | None:
+    return next((p for p in load_patients() if p.id == patient_id), None)
+
+
+_DISCLOSURE_HEADING = {
+    "offers": "What you say when asked an open question",
+    "asked": "What you say only when asked about it",
+    "guarded": "What you keep back",
+}
+
+
+def build_persona(patient: Patient) -> str:
+    """The patient's system prompt: the shared rules plus this patient's data.
+
+    The diagnosis is deliberately left out — a patient does not know it, and
+    what the model was never told it cannot blurt out.
+    """
+    rules = (settings.prompts_dir / "roleplay.md").read_text()
+
+    def line(fact: Fact) -> str:
+        if fact.disclosure != "guarded":
+            return f"- {fact.topic}: {fact.fact}"
+        # The rule is repeated on every guarded fact: stated once, far from the
+        # facts, the model gave the truth away on the first question.
+        return (
+            f"- {fact.topic}.\n"
+            f"  - First time it comes up: be vague and play it down. No numbers, "
+            f"no details, nothing from the line below.\n"
+            f"  - The truth, only once the student follows up or asks for "
+            f"specifics: {fact.fact}"
+        )
+
+    facts = "\n\n".join(
+        f"## {heading}\n\n"
+        + "\n".join(line(f) for f in patient.facts if f.disclosure == level)
+        for level, heading in _DISCLOSURE_HEADING.items()
+        if any(f.disclosure == level for f in patient.facts)
+    )
+    return (
+        f"{rules}\n\n"
+        f"# WHO YOU ARE\n\n"
+        f"You are {patient.name}, {patient.age} years old, {patient.occupation}.\n\n"
+        f"# YOUR PERSONALITY\n\n{patient.personality}\n\n"
+        f"# YOUR MEDICAL FACTS\n\n{facts}\n\n"
+        f"# REMEMBER\n\n"
+        f"Every word you say is {patient.name} talking in that room. Nothing "
+        f"else is ever said: no disclaimers, no advice, no notes.\n"
+    )

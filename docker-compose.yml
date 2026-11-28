@@ -1,0 +1,53 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: template_db
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 1s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.dev
+    ports:
+      - '3000:3000'
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@postgres:5432/template_db
+      PORT: 3000
+      CORS_ORIGIN: http://localhost:5173
+      APP_ENV: development
+    volumes:
+      - ./backend:/app/backend
+      - backend-venv:/app/backend/.venv
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile.dev
+    ports:
+      - '5173:5173'
+    environment:
+      # Where the Vite dev server forwards /api (see frontend/vite.config.ts).
+      VITE_PROXY_TARGET: http://backend:3000
+    volumes:
+      - ./frontend/src:/app/frontend/src
+      - ./frontend/index.html:/app/frontend/index.html
+    depends_on:
+      - backend
+
+volumes:
+  postgres-data:
+  backend-venv:

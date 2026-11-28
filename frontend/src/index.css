@@ -1,0 +1,17 @@
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('./fonts/plus-jakarta-sans-v12-latin-regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', sans-serif;
+
+  --color-vip-purple: #7f56d9;
+  /* Pale purple for icon circles and selected tiles. */
+  --color-vip-tile-purple: #f4ebff;
+}

@@ -1,0 +1,84 @@
+from datetime import datetime, timezone
+from typing import Generic, Literal, TypeVar
+
+from pydantic import BaseModel, Field
+
+T = TypeVar("T")
+
+
+class ApiResponse(BaseModel, Generic[T]):
+    data: T
+    message: str | None = None
+
+
+class ApiErrorResponse(BaseModel):
+    error: str
+    message: str
+
+
+def to_iso_utc(value: datetime) -> str:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+# ── Patients ──────────────────────────────────────────────────────────────────
+
+
+class PatientCard(BaseModel):
+    """What the student may see of a patient before talking to them."""
+
+    id: str
+    name: str
+    age: int
+    occupation: str
+    summary: str
+
+
+# ── Training sessions ─────────────────────────────────────────────────────────
+
+
+Provider = Literal["gemini", "openai"]
+
+
+class CreateTrainingSessionRequest(BaseModel):
+    patientId: str
+    name: str | None = None
+    provider: Provider = "gemini"
+
+
+class UpdateTrainingSessionRequest(BaseModel):
+    name: str | None = None
+    status: str | None = None
+
+
+class TrainingSessionResponse(BaseModel):
+    id: str
+    name: str | None
+    patient: PatientCard | None
+    suspectedDiagnosis: str | None
+    status: str
+    provider: str
+    createdAt: str
+    updatedAt: str
+
+
+class FeedbackRequest(BaseModel):
+    suspectedDiagnosis: str = Field(min_length=1, max_length=500)
+
+
+class TrainingSessionMessageResponse(BaseModel):
+    id: str
+    role: str  # "user" | "ai" | "system"
+    messageType: str | None  # "reply" | None
+    text: str
+    turnIndex: int
+    parentMessageId: str | None
+    createdAt: str
+
+
+class TrainingSessionReportResponse(BaseModel):
+    id: str
+    payload: dict
+    generationVersion: int
+    generatedAt: str
