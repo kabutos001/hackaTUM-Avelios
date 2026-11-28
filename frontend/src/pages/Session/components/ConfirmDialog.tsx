@@ -14,7 +14,7 @@ export default function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   return (
-    <div className="bg-vip-bg/80 fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm">
+    <div className="bg-vip-bg/80 fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
       <div className="border-vip-line bg-vip-panel w-full max-w-sm rounded-2xl border px-8 py-8 shadow-2xl">
         <h2 className="mb-2 text-center text-xl font-bold">{title}</h2>
         <p className="text-vip-muted mb-8 text-center text-sm">{description}</p>

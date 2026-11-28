@@ -41,11 +41,11 @@ export default function Diagnosis() {
   return (
     <>
       <TopBar left={<BackLink to={`/session/${trainingSessionId}`}>Back to {name}</BackLink>} />
-      <main className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-8">
-        <div className="border-vip-line bg-vip-panel flex w-full max-w-xl flex-col gap-5 rounded-2xl border p-10">
+      <main className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4 md:p-8">
+        <div className="border-vip-line bg-vip-panel flex w-full max-w-xl flex-col gap-5 rounded-2xl border p-6 md:p-10">
           {patient && <PatientAvatar name={patient.name} />}
           <div>
-            <h1 className="text-3xl font-bold">
+            <h1 className="text-2xl font-bold md:text-3xl">
               What do you think is <span className="text-vip-mint">going on</span> with {name}?
             </h1>
             <p className="text-vip-muted mt-2 text-sm">

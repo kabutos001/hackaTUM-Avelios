@@ -366,13 +366,18 @@ export default function Session() {
     <>
       <TopBar
         left={<BackLink to="/">All patients</BackLink>}
-        center={<>Interview{patient && <span className="text-vip-mint"> · {patient.name}</span>}</>}
+        center={
+          <>
+            Interview
+            {patient && <span className="text-vip-mint hidden md:inline"> · {patient.name}</span>}
+          </>
+        }
         right={
           <>
             <InterviewClock startedAt={startedAt} />
             {latency !== null && (
               <span
-                className="border-vip-line bg-vip-panel rounded-md border px-3 py-1.5 text-white tabular-nums"
+                className="border-vip-line bg-vip-panel hidden rounded-md border px-3 py-1.5 text-white tabular-nums md:inline"
                 title="Time to the patient's first sound"
               >
                 Response {latency.toFixed(1)} s
@@ -405,8 +410,9 @@ export default function Session() {
         />
       )}
 
-      <main className="flex min-h-0 flex-1 flex-col gap-4 p-6">
-        <div className="flex min-h-0 flex-1 gap-6">
+      <main className="flex min-h-0 flex-1 flex-col gap-3 p-3 md:gap-4 md:p-6">
+        {/* On a phone the two panels are swiped between; the next one peeks in. */}
+        <div className="flex min-h-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto [scrollbar-width:none] md:gap-6 md:overflow-visible">
           <PatientStage
             patient={patient}
             status={stageStatus(state)}

@@ -38,7 +38,7 @@ export default function WelcomeCard({ patient, onStart }: WelcomeCardProps) {
   }, [micEnabled]);
 
   return (
-    <div className="bg-vip-bg/80 fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm">
+    <div className="bg-vip-bg/80 fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
       <div className="border-vip-line bg-vip-panel w-full max-w-md rounded-2xl border px-8 py-10 shadow-2xl">
         {patient && (
           <div className="mb-5 flex justify-center">

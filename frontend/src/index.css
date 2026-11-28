@@ -34,6 +34,8 @@
 @layer base {
   html {
     color-scheme: dark;
+    /* No rubber-band scrolling of the whole app on a phone. */
+    overscroll-behavior: none;
   }
 
   body {

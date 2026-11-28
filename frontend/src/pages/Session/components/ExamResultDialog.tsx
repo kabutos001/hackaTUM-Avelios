@@ -12,7 +12,7 @@ interface ExamResultDialogProps {
 export default function ExamResultDialog({ exam, onClose }: ExamResultDialogProps) {
   return (
     <div
-      className="bg-vip-bg/80 fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm"
+      className="bg-vip-bg/80 fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div

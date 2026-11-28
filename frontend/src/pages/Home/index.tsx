@@ -45,7 +45,10 @@ export default function Home() {
               <FeatherIcon name="activity" size={20} />
             </span>
             <span className="text-lg font-bold text-white">
-              VIP <span className="text-vip-muted font-medium">· Virtual Interview Patient</span>
+              VIP{' '}
+              <span className="text-vip-muted hidden font-medium md:inline">
+                · Virtual Interview Patient
+              </span>
             </span>
           </>
         }
@@ -54,8 +57,8 @@ export default function Home() {
         }
       />
       <main className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto max-w-7xl px-8 py-10">
-          <h1 className="text-4xl font-bold">
+        <div className="mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-10">
+          <h1 className="text-3xl font-bold md:text-4xl">
             Choose a <span className="text-vip-mint">patient</span> to interview.
           </h1>
           <p className="text-vip-muted mt-2">

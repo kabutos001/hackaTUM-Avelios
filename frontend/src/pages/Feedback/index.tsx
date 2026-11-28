@@ -97,15 +97,18 @@ export default function Feedback() {
         left={<BackLink to="/">All patients</BackLink>}
         center={
           <>
-            Interview report<span className="text-vip-mint"> · {patientName}</span>
+            Interview report
+            <span className="text-vip-mint hidden md:inline"> · {patientName}</span>
           </>
         }
-        right={interviewSpan(session.createdAt, messages)}
+        right={
+          <span className="hidden md:inline">{interviewSpan(session.createdAt, messages)}</span>
+        }
       />
       <main className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-8 py-10">
+        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6 md:px-8 md:py-10">
           <div className="mb-2">
-            <h1 className="text-4xl font-bold">
+            <h1 className="text-3xl font-bold md:text-4xl">
               You found{' '}
               <span className="text-vip-mint">
                 {storyShare(feedback.found.length, total)} {first}’s story

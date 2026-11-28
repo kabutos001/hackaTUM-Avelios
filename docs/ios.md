@@ -37,6 +37,12 @@ For a backend on your laptop, run it behind an HTTPS tunnel and use the tunnel U
 - [x] Simulator build succeeds (`xcodebuild`, unsigned)
 - [ ] Run on a real iPhone: microphone, audio playback (starts only from a tap; the mute
       switch can silence web audio), echo from the speaker into the mic
-- [ ] Safe areas and phone layouts (notch, home indicator)
+- [x] Safe areas: `viewport-fit=cover`, and the shell in `App.tsx` pads by
+      `env(safe-area-inset-top/bottom)`. Portrait only on iPhone, dark system chrome
+- [x] Phone layouts below `md` (not yet checked on a phone). Session: the stage and the
+      exams/notes panel are swiped between, the next one peeks in; the composer puts the
+      input above the switch, mic and End. Home, Diagnosis, Feedback: tighter spacing,
+      shorter top bars
+- [ ] Draw attention to an exam that unlocks while the stage is showing
 - [ ] App icon and splash screen
 - [ ] Merge into `main`
