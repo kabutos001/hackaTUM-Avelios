@@ -10,7 +10,7 @@ interface Props {
 export default function ProviderToggle({ value, onChange, disabled }: Props) {
   return (
     <div role="radiogroup" aria-label="Voice model" className="flex items-center gap-3">
-      <span>Voice model</span>
+      <span className="hidden md:inline">Voice model</span>
       <div className="border-vip-line bg-vip-panel flex rounded-lg border p-0.5">
         {PROVIDERS.map(({ id, label }) => (
           <button

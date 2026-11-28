@@ -34,7 +34,7 @@ export default function PatientTile({ patient, starting, disabled, onStart }: Pa
         <button
           onClick={onStart}
           disabled={disabled}
-          className="border-vip-mint text-vip-mint hover:bg-vip-mint hover:text-vip-ink cursor-pointer rounded-lg border px-5 py-2.5 text-sm font-bold transition-colors after:absolute after:inset-0 after:rounded-xl disabled:cursor-not-allowed disabled:opacity-50"
+          className="border-vip-mint text-vip-mint hover:bg-vip-mint hover:text-vip-ink shrink-0 cursor-pointer rounded-lg border px-5 py-2.5 text-sm font-bold transition-colors after:absolute after:inset-0 after:rounded-xl disabled:cursor-not-allowed disabled:opacity-50"
         >
           {starting ? 'Starting…' : 'Start interview'}
         </button>

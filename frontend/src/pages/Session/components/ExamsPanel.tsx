@@ -25,7 +25,7 @@ export default function ExamsPanel({
   onNotesChange,
 }: ExamsPanelProps) {
   return (
-    <section className="border-vip-line bg-vip-panel flex min-h-0 min-w-0 flex-1 basis-0 flex-col gap-5 overflow-y-auto rounded-2xl border p-5">
+    <section className="border-vip-line bg-vip-panel flex min-h-0 w-[88%] min-w-0 shrink-0 snap-center flex-col gap-5 overflow-y-auto rounded-2xl border p-4 md:flex-1 md:basis-0 md:p-5">
       <div>
         <h2 className="text-vip-muted text-xs font-bold tracking-widest uppercase">Examinations</h2>
         <p className="text-vip-muted mt-1 text-xs">

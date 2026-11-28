@@ -58,67 +58,71 @@ export default function Composer({
         : COMPOSER_PLACEHOLDER.pushToTalk;
 
   return (
-    <div className="border-vip-line bg-vip-panel flex shrink-0 items-center gap-4 rounded-2xl border px-5 py-3">
-      {isRecording ? (
-        // While the mic is open the keyboard is off, and the student sees their
-        // own voice arrive. The draft is kept for when the mic closes.
-        <div className="text-vip-lilac flex min-w-0 flex-1 items-center gap-3 py-1">
-          <FeatherIcon name="mic" size={18} />
-          <VoiceWaveform
-            active
-            readLevel={() => levelsRef.current.at(-1) ?? 0}
-            className="h-9 min-w-0"
+    <div className="border-vip-line bg-vip-panel flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border px-4 py-3 md:flex-nowrap md:px-5">
+      {/* A row of its own on a phone; the controls go below it. */}
+      <div className="flex min-w-0 flex-1 basis-full items-center gap-4 md:basis-0">
+        {isRecording ? (
+          // While the mic is open the keyboard is off, and the student sees their
+          // own voice arrive. The draft is kept for when the mic closes.
+          <div className="text-vip-lilac flex min-w-0 flex-1 items-center gap-3 py-1">
+            <FeatherIcon name="mic" size={18} />
+            <VoiceWaveform
+              active
+              readLevel={() => levelsRef.current.at(-1) ?? 0}
+              className="h-9 min-w-0"
+            />
+            <span className="text-vip-muted truncate text-sm">{placeholder}</span>
+          </div>
+        ) : (
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            placeholder={placeholder}
+            value={typedText}
+            disabled={isBusy}
+            onChange={(e) => onTypedTextChange(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter sends, Shift+Enter makes a newline. Skipped mid-IME so
+              // composing in a language that uses Enter to accept a candidate
+              // doesn't fire the turn early.
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                if (canSend) onSendText();
+              }
+            }}
+            className="placeholder:text-vip-muted/70 max-h-40 min-w-0 flex-1 resize-none bg-transparent py-2 text-base outline-none disabled:opacity-60"
           />
-          <span className="text-vip-muted truncate text-sm">{placeholder}</span>
-        </div>
-      ) : (
-        <textarea
-          ref={textareaRef}
-          rows={1}
-          placeholder={placeholder}
-          value={typedText}
-          disabled={isBusy}
-          onChange={(e) => onTypedTextChange(e.target.value)}
-          onKeyDown={(e) => {
-            // Enter sends, Shift+Enter makes a newline. Skipped mid-IME so
-            // composing in a language that uses Enter to accept a candidate
-            // doesn't fire the turn early.
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              if (canSend) onSendText();
-            }
-          }}
-          className="placeholder:text-vip-muted/70 max-h-40 min-w-0 flex-1 resize-none bg-transparent py-2 text-base outline-none disabled:opacity-60"
-        />
-      )}
+        )}
 
-      {canSend && (
-        <button
-          onClick={onSendText}
-          aria-label="Send"
-          className="text-vip-mint hover:bg-vip-mint/10 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors"
-        >
-          <FeatherIcon name="send" size={18} />
-        </button>
-      )}
+        {canSend && (
+          <button
+            onClick={onSendText}
+            aria-label="Send"
+            className="text-vip-mint hover:bg-vip-mint/10 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors"
+          >
+            <FeatherIcon name="send" size={18} />
+          </button>
+        )}
 
-      {isRecording && !handsFree && (
-        <button
-          onClick={onCancel}
-          className="text-vip-muted shrink-0 cursor-pointer text-sm font-medium hover:text-white"
-        >
-          Cancel
-        </button>
-      )}
+        {isRecording && !handsFree && (
+          <button
+            onClick={onCancel}
+            className="text-vip-muted shrink-0 cursor-pointer text-sm font-medium hover:text-white"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
 
       <Switch checked={handsFree} onChange={onToggleHandsFree} label="Hands-free" />
       <MicButton phase={phase} handsFree={handsFree} onClick={onMicToggle} />
 
       <button
         onClick={onEnd}
+        aria-label="End interview"
         className="border-vip-coral text-vip-coral hover:bg-vip-coral/10 shrink-0 cursor-pointer rounded-lg border px-4 py-2.5 text-sm font-bold transition-colors"
       >
-        End interview
+        End<span className="hidden md:inline"> interview</span>
       </button>
     </div>
   );

@@ -18,7 +18,7 @@ export default function PatientStage({ patient, status, audioQueueRef }: Patient
   const speaking = status === 'speaking';
 
   return (
-    <section className="border-vip-line from-vip-panel to-vip-inset flex min-w-0 flex-[2] basis-0 flex-col items-center rounded-2xl border bg-linear-to-b p-5">
+    <section className="border-vip-line from-vip-panel to-vip-inset flex w-[88%] min-w-0 shrink-0 snap-center flex-col items-center rounded-2xl border bg-linear-to-b p-3 md:flex-[2] md:basis-0 md:p-5">
       {patient?.image ? (
         <StagePhoto patient={{ ...patient, image: patient.image }} status={status} />
       ) : (

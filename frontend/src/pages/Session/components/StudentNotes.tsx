@@ -12,7 +12,7 @@ export default function StudentNotes({ value, onChange }: StudentNotesProps) {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Write down what you learn: complaints, timing, risk factors, your ideas…"
-        className="border-vip-line bg-vip-inset placeholder:text-vip-muted/60 focus:border-vip-mint mt-2 min-h-32 flex-1 resize-none rounded-xl border px-4 py-3 text-sm leading-relaxed outline-none"
+        className="border-vip-line bg-vip-inset placeholder:text-vip-muted/60 focus:border-vip-mint mt-2 min-h-32 flex-1 resize-none rounded-xl border px-4 py-3 text-base leading-relaxed outline-none md:text-sm"
       />
     </label>
   );

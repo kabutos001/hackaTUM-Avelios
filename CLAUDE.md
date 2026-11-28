@@ -124,9 +124,9 @@ Key points:
 Location: `frontend/src/api/`
 
 ```typescript
-import type { ApiResponse, X } from '../types/api';
+import type { ApiResponse, X } from "../types/api";
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
 
 export async function getItems(): Promise<X[]> {
   const response = await fetch(`${API_URL}/items`);
@@ -235,13 +235,14 @@ A folder is named for what it exports: PascalCase when it exports one component 
 
 ### Frontend (from `frontend/`)
 
-| Command            | Description              |
-| ------------------ | ------------------------ |
-| `npm run dev`      | Start Vite dev server    |
-| `npm run build`    | Build for production     |
-| `npm run lint`     | Run ESLint               |
-| `npm run lint:fix` | Run ESLint with auto-fix |
-| `npm run format`   | Format with Prettier     |
+| Command                      | Description                                                       |
+| ---------------------------- | ----------------------------------------------------------------- |
+| `npm run dev`                | Start Vite dev server                                             |
+| `npm run build`              | Build for production                                              |
+| `npm run lint`               | Run ESLint                                                        |
+| `npm run lint:fix`           | Run ESLint with auto-fix                                          |
+| `npm run format`             | Format with Prettier                                              |
+| `VITE_API_URL=… npm run ios` | Build, copy into the Xcode project and open Xcode (`docs/ios.md`) |
 
 ## Adding Features
 
@@ -261,6 +262,9 @@ A folder is named for what it exports: PascalCase when it exports one component 
 - Custom theme values are defined in `index.css` using the `@theme` directive. The app is
   dark only: navy surfaces (`vip-bg`, `vip-panel`, `vip-inset`, `vip-line`), `vip-mint` for
   primary actions and "covered", `vip-coral` for "missed" and ending, `vip-amber` for "partly"
+- Phone first: unprefixed classes are the phone layout (target iPhone 17 Pro, 402 pt wide),
+  `md:` and up is the desktop one. The shell in `App.tsx` handles the safe areas; inputs
+  are at least 16 px on a phone, or iOS zooms on focus
 - Every page renders `<TopBar left center right />` (`src/components/TopBar.tsx`) and then a
   `<main>`; there is no shared layout with a portal
 - For geometry that depends on data (meters, gauges, waveforms, timelines) draw an SVG and
