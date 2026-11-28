@@ -27,7 +27,12 @@ class Settings:
                 "postgresql+psycopg://postgres:postgres@localhost:5432/template_db",
             )
         )
-        self.cors_origin = os.getenv("CORS_ORIGIN", "http://localhost:5173")
+        # Comma-separated, e.g. the web app plus the iOS app's capacitor://localhost
+        self.cors_origins = [
+            origin.strip()
+            for origin in os.getenv("CORS_ORIGIN", "http://localhost:5173").split(",")
+            if origin.strip()
+        ]
         self.app_env = os.getenv("APP_ENV")
         self.gemini_api_key = os.getenv("GEMINI_API_KEY", "")
         self.openai_api_key = os.getenv("OPENAI_API_KEY", "")

@@ -22,8 +22,9 @@ Vercel rewrites do not proxy WebSockets.
 1. Deploy Postgres and the backend via the Blueprint; delete `vip-frontend`.
 2. Vercel → New Project → **Root Directory = `frontend`** (`frontend/vercel.json` adds the
    SPA fallback), with `VITE_API_URL` set as above.
-3. Set the backend's `CORS_ORIGIN` to the Vercel production URL. Only one origin is
-   allowed, so preview URLs are blocked.
+3. Set the backend's `CORS_ORIGIN` to the Vercel production URL. It takes a
+   comma-separated list but no wildcards, so preview URLs are blocked. Add
+   `capacitor://localhost` for the iOS app (`docs/ios.md`).
 
 ## Caveats
 

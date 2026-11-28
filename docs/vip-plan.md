@@ -9,8 +9,8 @@ suspected diagnosis → report, and all of it is built for the desktop browser.
 ## Open
 
 - Phone layouts, and testing on a real phone (iOS only starts audio from a tap; the mute
-  switch can silence web audio; speaker output feeds back into the mic; `CORS_ORIGIN`
-  takes one origin).
+  switch can silence web audio; speaker output feeds back into the mic). The iOS app
+  wrapper is in progress, see `docs/ios.md`.
 - A push-to-talk recording with no speech is still answered on Gemini.
 - Report prompts on OpenAI: "(turn 2)" leaks into sentences, and not every missed fact
   gets a "Try" question.

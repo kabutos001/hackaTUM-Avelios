@@ -23,6 +23,7 @@ frontend/
   public/pcm-processor.js     AudioWorklet: mic float32 → 16-bit PCM chunks
   src/api/                    roleplay.ts (WebSocket), training-sessions.ts (REST)
   src/pages/                  Home, Session, Diagnosis, Feedback
+  capacitor.config.ts         iOS app (Capacitor) wrapping dist/; native project in ios/
 backend/app/
   patients/*.json             One file per patient (patients.md)
   prompts/                    roleplay.md (rules for every patient), feedback_*.md
@@ -187,3 +188,7 @@ Patients are files, not rows.
 the frontend (Vite on 5173). Vite forwards `/api`, WebSocket included, to the backend, so
 one HTTPS tunnel to 5173 is enough for a phone (the microphone needs HTTPS). Hosting is in
 [deployment.md](deployment.md).
+
+The iOS app (Capacitor, [ios.md](ios.md)) bundles the built frontend and loads it from
+`capacitor://localhost`. It has no Vite proxy, so it is built with an absolute
+`VITE_API_URL`, and that origin must be in the backend's `CORS_ORIGIN`.

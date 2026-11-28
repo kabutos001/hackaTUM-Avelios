@@ -83,7 +83,7 @@ speech with the macOS `say` command.
 | `OPENAI_API_KEY`    | backend  | Sessions run on OpenAI (voice and feedback).                               |
 | `ELEVENLABS_API_KEY` | backend | Optional. ElevenLabs voices for patients that name one, on OpenAI sessions. |
 | `DATABASE_URL`      | backend  | PostgreSQL connection string                                               |
-| `CORS_ORIGIN`       | backend  | The frontend's origin. Only matters when `VITE_API_URL` is set.            |
+| `CORS_ORIGIN`       | backend  | Frontend origins, comma-separated (iOS app: `capacitor://localhost`).      |
 | `PROMPTS_DIR`       | backend  | Optional. Where prompt files live (default `app/prompts`).                 |
 | `PATIENTS_DIR`      | backend  | Optional. Where patient files live (default `app/patients`).               |
 | `APP_ENV`           | backend  | `development` shows exception messages in 500 responses                    |
