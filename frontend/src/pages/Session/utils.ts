@@ -210,7 +210,13 @@ export async function startStreamingCapture(
 export class AudioQueue {
   private ctx: AudioContext;
   private nextTime = 0;
-  private playing = new Set<AudioBufferSourceNode>();
+  // Each scheduled chunk: when it starts (context time) and how far into the
+  // reply it is (seconds of reply audio before it).
+  private playing = new Map<AudioBufferSourceNode, { startAt: number; offset: number }>();
+  // Seconds of the current reply enqueued so far.
+  private replySeconds = 0;
+  // Set when the reply was cut short: nothing of it past this point is played.
+  private cutAt: number | null = null;
   // Everything played passes through here, so `level()` can report it.
   private analyser: AnalyserNode;
   private samples: Float32Array<ArrayBuffer>;
@@ -241,22 +247,56 @@ export class AudioQueue {
     }
     const buffer = this.ctx.createBuffer(1, float32.length, MODEL_SAMPLE_RATE);
     buffer.copyToChannel(float32, 0);
+    const offset = this.replySeconds;
+    this.replySeconds += buffer.duration;
+    if (this.cutAt !== null && offset >= this.cutAt) return;
+
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(this.analyser);
     const startAt = Math.max(this.ctx.currentTime, this.nextTime);
     source.start(startAt);
     this.nextTime = startAt + buffer.duration;
-    this.playing.add(source);
+    this.playing.set(source, { startAt, offset });
     source.onended = () => this.playing.delete(source);
+  }
+
+  /**
+   * Stop the current reply `seconds` in. The model sends audio faster than it
+   * is spoken, so most of a reply is still queued here: whatever lies past
+   * that point is dropped before it is heard.
+   */
+  truncate(seconds: number): void {
+    this.cutAt = seconds;
+    let end = 0;
+    for (const [source, { startAt, offset }] of this.playing) {
+      // How much of this chunk lies before the cut.
+      const keep = Math.min(seconds - offset, source.buffer?.duration ?? 0);
+      if (keep <= 0) {
+        source.stop();
+        this.playing.delete(source);
+        continue;
+      }
+      source.stop(startAt + keep);
+      end = Math.max(end, startAt + keep);
+    }
+    // The next reply follows what was kept, not what was dropped.
+    this.nextTime = end;
+  }
+
+  /** The reply is over: the next audio to arrive belongs to a new one. */
+  endReply(): void {
+    this.replySeconds = 0;
+    this.cutAt = null;
   }
 
   /** Stop everything queued, e.g. when the user talks over the patient. Keeps
    *  the context: a new one created outside a tap would stay silent on iOS. */
   reset(): void {
-    for (const source of this.playing) source.stop();
+    for (const source of this.playing.keys()) source.stop();
     this.playing.clear();
     this.nextTime = 0;
+    this.endReply();
   }
 
   close(): void {

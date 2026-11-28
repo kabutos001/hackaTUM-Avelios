@@ -161,12 +161,14 @@ export default function Session() {
             audioQueueRef.current?.enqueue(chunk);
           },
           onInterrupted: () => audioQueueRef.current?.reset(),
+          onTruncate: (seconds) => audioQueueRef.current?.truncate(seconds),
           onTurnComplete: (userTranscript, responseText) => {
             // A typed turn's bubble went up at submit time, and the transcript
             // here is just that same text coming back — skip it. Spoken turns
             // have no local bubble, so this is where theirs lands.
             const echoOfTypedTurn = pendingTypedTurnRef.current;
             pendingTypedTurnRef.current = false;
+            audioQueueRef.current?.endReply();
             if (userTranscript && !echoOfTypedTurn) {
               dispatch({ type: 'ADD_TURN', turn: makeTurn('user', userTranscript) });
             }
@@ -402,7 +404,7 @@ export default function Session() {
             <div className="flex flex-col gap-5 py-4">
               {startedAt !== null && (
                 <p className="text-vip-muted text-center text-xs">
-                  Interview started{' '}
+                  Interview started at{' '}
                   {new Date(startedAt).toLocaleTimeString([], {
                     hour: '2-digit',
                     minute: '2-digit',

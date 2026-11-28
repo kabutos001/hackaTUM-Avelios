@@ -16,6 +16,7 @@ import asyncio
 import io
 import json
 import logging
+import time
 import wave
 from typing import Iterable, Mapping
 
@@ -25,12 +26,15 @@ from google.genai import types
 
 from ..config import settings
 from ..genai_utils import TEXT_MODEL
+from .guard import boilerplate_start
 from .store import load_conversation_history, persist_rows
 
 logger = logging.getLogger(__name__)
 
 LIVE_MODEL = "models/gemini-3.1-flash-live-preview"
 INPUT_SAMPLE_RATE = 16000
+# The patient's speech: 16-bit mono at 24 kHz.
+_OUTPUT_BYTES_PER_SECOND = 24000 * 2
 
 # Upper bound on a single typed turn. Text turns skip the audio path entirely,
 # so nothing else caps their size; without this a malformed frame could push an
@@ -199,6 +203,23 @@ class LiveRoleplay:
         # turn_complete must not record it a second time.
         self.interrupted_pending = False
 
+        # ── Boilerplate guard (see guard.py) ──────────────────────────────────
+        # For the reply in progress: how much audio has been relayed, when the
+        # first of it went out, and how much had gone out when each piece of
+        # text arrived. Text arrives just ahead of its audio, and the model
+        # sends audio about three times faster than it is spoken, so the
+        # boilerplate shows up in the text seconds before it would be heard.
+        self.reply_audio_bytes = 0
+        self.reply_started_at: float | None = None
+        self.audio_marks: list[tuple[int, int]] = []
+        # True from a cut until the Live API closes that reply: the rest of
+        # what it sends for the reply is dropped instead of relayed.
+        self.reply_cut = False
+        # True from a cut until the cut turn has been completed, by the timer,
+        # an interruption or the Live API's turn_complete, whichever is first.
+        self.cut_open = False
+        self.cut_timer: asyncio.Task | None = None
+
     # ── Provider hooks: the only methods that talk to the model. ──────────────
     # ``OpenAIRoleplay`` overrides these; everything else is shared.
 
@@ -293,6 +314,10 @@ class LiveRoleplay:
     async def _open_session(self) -> None:
         """Open a new Live API session, re-seeded with the conversation so far."""
         self.session_ready.clear()
+        # A reply in progress died with the old session (a drop, a cancel, a
+        # mode switch): never let its cut mute the new one.
+        self.reply_cut = False
+        self._reset_reply()
         parts = _system_instruction(self.persona, self.conversation)
         config = _live_config(parts, voice=self.voice, hands_free=self.hands_free)
         cm = self.client.aio.live.connect(model=LIVE_MODEL, config=config)
@@ -522,12 +547,20 @@ class LiveRoleplay:
                     continue
 
                 if getattr(sc, "interrupted", False):
-                    await self._on_interrupted()
+                    if self.reply_cut:
+                        # Talking over a cut reply: stop what is left of it now.
+                        await self._send({"type": "interrupted"})
+                        await self._complete_cut()
+                    else:
+                        await self._on_interrupted()
 
                 # Relay AI audio bytes directly to the frontend
-                if response.data:
+                if response.data and not self.reply_cut:
                     # New speech: whatever was interrupted is behind us.
                     self.interrupted_pending = False
+                    if self.reply_started_at is None:
+                        self.reply_started_at = time.monotonic()
+                    self.reply_audio_bytes += len(response.data)
                     try:
                         await self.websocket.send_bytes(response.data)
                     except Exception:
@@ -539,15 +572,71 @@ class LiveRoleplay:
                     await self._send({"live_transcript": self.input_buffer})
 
                 ot = getattr(sc, "output_transcription", None)
-                if ot and getattr(ot, "text", None):
+                if ot and getattr(ot, "text", None) and not self.reply_cut:
+                    self.audio_marks.append(
+                        (len(self.output_buffer), self.reply_audio_bytes)
+                    )
                     self.output_buffer += ot.text
-                    await self._send({"ai_text_chunk": self.output_buffer})
+                    cut = boilerplate_start(self.output_buffer)
+                    if cut is None:
+                        await self._send({"ai_text_chunk": self.output_buffer})
+                    else:
+                        await self._cut_reply(cut)
 
                 if getattr(sc, "turn_complete", False):
-                    if self.interrupted_pending:
+                    if self.reply_cut:
+                        # The Live API has closed the reply we cut short.
+                        self.reply_cut = False
+                        await self._complete_cut()
+                    elif self.interrupted_pending:
                         self.interrupted_pending = False
                     else:
                         await self._complete_turn()
+
+    def _reset_reply(self) -> None:
+        """Forget the guard's bookkeeping for the reply that just ended."""
+        self.reply_audio_bytes = 0
+        self.reply_started_at = None
+        self.audio_marks = []
+        self.cut_open = False
+        timer, self.cut_timer = self.cut_timer, None
+        if timer and timer is not asyncio.current_task():
+            timer.cancel()
+
+    async def _cut_reply(self, cut: int) -> None:
+        """The model has stepped out of the role: keep the reply up to text
+        position ``cut`` and drop the rest, text and audio."""
+        # The audio that had gone out when the first dropped text arrived is
+        # where the kept speech ends.
+        audio_bytes = next(
+            (sent for position, sent in self.audio_marks if position >= cut),
+            self.reply_audio_bytes,
+        )
+        seconds = audio_bytes / _OUTPUT_BYTES_PER_SECOND
+        logger.warning(
+            "[roleplay:%s] Cut model boilerplate %.1fs into the reply: %r",
+            self.tag,
+            seconds,
+            self.output_buffer[cut:].strip()[:160],
+        )
+        self.output_buffer = self.output_buffer[:cut].rstrip()
+        self.reply_cut = self.cut_open = True
+        # The client holds the audio it has not played yet: have it stop there.
+        await self._send({"type": "truncate", "audio_seconds": seconds})
+        await self._send({"ai_text_chunk": self.output_buffer})
+        # The Live API reports the turn complete only once the whole reply,
+        # boilerplate included, would have played. End it when the kept part has.
+        started = self.reply_started_at or time.monotonic()
+        self.cut_timer = asyncio.create_task(
+            self._complete_cut(after=started + seconds - time.monotonic())
+        )
+
+    async def _complete_cut(self, after: float = 0.0) -> None:
+        """Complete a cut turn, once, whoever gets here first."""
+        if after > 0:
+            await asyncio.sleep(after)
+        if self.cut_open:
+            await self._complete_turn()
 
     async def _on_interrupted(self) -> None:
         """The user started talking over the patient."""
@@ -562,6 +651,7 @@ class LiveRoleplay:
 
     async def _complete_turn(self) -> None:
         """The Live API finished a reply: record, persist and relay the turn."""
+        self._reset_reply()
         # Drop the reply to a turn the user cancelled. This is an explicit flag
         # rather than an empty-buffer check because a typed turn legitimately
         # produces no input transcription of its own.
