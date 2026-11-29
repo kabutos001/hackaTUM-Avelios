@@ -23,7 +23,7 @@ def test_patient_files_are_valid_and_never_leak_the_diagnosis():
 def _case(**overrides) -> CaseGen:
     return CaseGen(
         **{
-            "found_fact_numbers": [1, 3, 99],
+            "found_facts": [],
             "diagnosis_verdict": "partly",
             "diagnosis_comment": "c",
             "missed_hints": [],
@@ -50,13 +50,24 @@ def _conduct(**overrides) -> ConductGen:
     )
 
 
-def test_missed_facts_are_whatever_the_model_did_not_mark_found():
+def test_a_fact_counts_as_found_only_with_the_patients_own_words():
     patient = load_patients()[0]
-    payload = build_payload(patient, "heartburn", _case(), _conduct(), [])
-    assert [f["topic"] for f in payload["found"]] == [
-        patient.facts[0].topic,
-        patient.facts[2].topic,
+    conversation = [
+        {"role": "user", "text": "Have you had a heart attack?", "at": None},
+        {"role": "ai", "text": "It’s a heavy PRESSURE, here.", "at": None},
     ]
+    case = _case(
+        found_facts=[
+            {"turn": 2, "quote": "it's a heavy pressure", "fact_number": 1},
+            {"turn": 2, "quote": "heavy pressure", "fact_number": 99},  # no such fact
+            {"turn": 1, "quote": "heart attack", "fact_number": 2},  # the student's
+            {"turn": 2, "quote": "sharp pain", "fact_number": 3},  # never said
+            {"turn": 5, "quote": "heavy", "fact_number": 4},  # no such turn
+            {"turn": 2, "quote": "", "fact_number": 5},  # no evidence
+        ]
+    )
+    payload = build_payload(patient, "heartburn", case, _conduct(), conversation)
+    assert [f["topic"] for f in payload["found"]] == [patient.facts[0].topic]
     assert len(payload["found"]) + len(payload["missed"]) == len(patient.facts)
     assert payload["actualDiagnosis"] == patient.diagnosis
     # With nothing to show, the optional blocks are left out.
@@ -75,8 +86,9 @@ def test_report_counts_and_times_are_computed_from_the_saved_turns():
         for seconds in (30, 70, 200)
         for role in ("user", "ai")
     ]
+    conversation[1]["text"] = "My wife sent me."
     case = _case(
-        found_fact_numbers=[1],
+        found_facts=[{"turn": 2, "quote": "my wife sent me", "fact_number": 1}],
         missed_hints=[
             # Fact 1 was found: its hint is dropped.
             {
