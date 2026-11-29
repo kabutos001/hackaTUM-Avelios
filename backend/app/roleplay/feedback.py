@@ -15,6 +15,7 @@ the case or with itself.
 import asyncio
 import json
 import logging
+import re
 from datetime import datetime
 from typing import Literal
 
@@ -71,8 +72,16 @@ class ChecklistMark(BaseModel):
     note: str
 
 
+class FoundFact(BaseModel):
+    # The evidence comes first, so the model has to find it before it can
+    # claim the fact; the code checks it against the transcript.
+    turn: int
+    quote: str
+    fact_number: int
+
+
 class CaseGen(BaseModel):
-    found_fact_numbers: list[int]
+    found_facts: list[FoundFact]
     diagnosis_verdict: Literal["correct", "partly", "incorrect"]
     diagnosis_comment: str
     missed_hints: list[MissedHint]
@@ -180,9 +189,31 @@ def _turn_seconds(conversation: list[dict], started_at: datetime | None) -> list
     return seconds
 
 
-def _facts(patient: Patient, case: CaseGen, hint_time) -> tuple[list[dict], list[dict]]:
+def _words(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text.lower()))
+
+
+def _found_numbers(case: CaseGen, conversation: list[dict]) -> set[int]:
+    """The facts the model marked found *and* backed with the patient's words.
+
+    A claim without a quote that is really in the patient turn it names is
+    dropped: the model is not trusted to have read the transcript.
+    """
+    found: set[int] = set()
+    for claim in case.found_facts:
+        if not 1 <= claim.turn <= len(conversation):
+            continue
+        turn = conversation[claim.turn - 1]
+        quote = _words(claim.quote)
+        if turn["role"] == "ai" and quote and quote in _words(turn["text"]):
+            found.add(claim.fact_number)
+    return found
+
+
+def _facts(
+    patient: Patient, found_numbers: set[int], case: CaseGen, hint_time
+) -> tuple[list[dict], list[dict]]:
     """``hint_time(turn)``: seconds for one of the patient's turns, else None."""
-    found_numbers = set(case.found_fact_numbers)
     hints = {hint.fact_number: hint for hint in case.missed_hints}
     found: list[dict] = []
     missed: list[dict] = []
@@ -286,7 +317,10 @@ def build_payload(
         return when(turn) is not None and conversation[turn - 1]["role"] == role
 
     found, missed = _facts(
-        patient, case, lambda turn: when(turn) if said_by(turn, "ai") else None
+        patient,
+        _found_numbers(case, conversation),
+        case,
+        lambda turn: when(turn) if said_by(turn, "ai") else None,
     )
     payload: dict = {
         "suspectedDiagnosis": suspected,

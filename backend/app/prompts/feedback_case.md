@@ -12,7 +12,13 @@ Point at moments by turn number in the fields that ask for one. In everything yo
 
 Return JSON with these fields.
 
-`found_fact_numbers` — the numbers of the facts the student got out of the patient. A fact counts as found only when its real substance was said in the conversation. A played-down version does not count: "I smoke now and then" does not reveal a fact that says twenty a day. Do not count a fact the student merely asked about without getting the answer. When unsure, leave it out.
+`found_facts` — one entry for every fact the student got out of the patient, each with:
+
+- `turn` — the number of the patient's turn in which the fact was said.
+- `quote` — the patient's words from that turn that state it, copied exactly, a few words long.
+- `fact_number` — the fact's number.
+
+A fact counts as found only when the patient actually said its real substance; if you cannot quote the words, it was not found. The student's question, a guess, a suspicion or the diagnosis do not reveal a fact: "Have you had a heart attack?" reveals nothing about the patient's family. A played-down version does not count: "I smoke now and then" does not reveal a fact that says twenty a day. Do not count a fact the student merely asked about without getting the answer, and do not count a fact because it is `KEY` or because it fits the diagnosis. When unsure, leave it out.
 
 `diagnosis_verdict` — compare the student's suspected diagnosis with the actual one:
 
@@ -22,7 +28,7 @@ Return JSON with these fields.
 
 `diagnosis_comment` — one sentence to the student, at most 25 words. Say which findings from the history point to the actual diagnosis, and if they were wrong or vague, what should have steered them there.
 
-`missed_hints` — one entry for every fact that is **not** in `found_fact_numbers`, and none for the facts that are:
+`missed_hints` — one entry for every fact that is **not** in `found_facts`, and none for the facts that are:
 
 - `fact_number` — the fact's number.
 - `note` — one short sentence to the student, as "you", on how this fact slipped past, taken from the transcript. For example "Never asked.", or "The answer was 'nothing special', and you moved on.", or "You asked two things at once and only one was answered."
