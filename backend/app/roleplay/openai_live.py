@@ -45,7 +45,9 @@ REALTIME_SAMPLE_RATE = 24000
 # long to wait for it, after the reply finished playing, before saving the turn.
 _TRANSCRIPT_GRACE_S = 3.0
 
-ELEVENLABS_MODEL = "eleven_flash_v2_5"
+# v3 for its audio tags ("[sighs]", see prompts/audio_tags.md); about 0.2 s
+# slower to first sound than eleven_flash_v2_5 (0.8 s vs 0.6 s, 2026-11-29).
+ELEVENLABS_MODEL = "eleven_v3"
 _ELEVENLABS_TTS_URL = "https://api.elevenlabs.io/v1/text-to-speech/{}/stream"
 
 # Push-to-talk. Realtime's voice detection runs there too, but only to say

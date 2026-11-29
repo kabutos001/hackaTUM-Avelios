@@ -96,8 +96,12 @@ _NOT_HEALTH_ADVICE = (
 )
 
 
-def build_persona(patient: Patient) -> str:
+def build_persona(patient: Patient, *, audio_tags: bool = False) -> str:
     """The patient's system prompt: the shared rules plus this patient's data.
+
+    ``audio_tags`` adds the rules for ElevenLabs v3's bracketed tags
+    ("[sighs]"); only for replies spoken by ElevenLabs, since any other voice
+    would read the brackets out.
 
     The diagnosis is deliberately left out — a patient does not know it, and
     what the model was never told it cannot blurt out.
@@ -136,7 +140,12 @@ def build_persona(patient: Patient) -> str:
             else ""
         )
         + f"# YOUR MEDICAL FACTS\n\n{facts}\n\n"
-        f"# REMEMBER\n\n"
+        + (
+            (settings.prompts_dir / "audio_tags.md").read_text() + "\n"
+            if audio_tags
+            else ""
+        )
+        + f"# REMEMBER\n\n"
         f"Every word you say is {patient.name} talking in that room. Nothing "
         f"else is ever said: no disclaimers, no advice, no notes.\n"
         f"{_NOT_HEALTH_ADVICE.format(name=patient.name.split()[0])}"

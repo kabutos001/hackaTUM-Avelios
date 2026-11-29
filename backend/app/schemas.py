@@ -128,3 +128,8 @@ class TrainingSessionReportResponse(BaseModel):
     payload: dict
     generationVersion: int
     generatedAt: str
+
+
+class SpeakRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    patient_id: str = Field(alias="patientId")

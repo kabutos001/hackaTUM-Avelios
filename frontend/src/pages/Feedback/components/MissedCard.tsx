@@ -37,7 +37,7 @@ function MissedRow({ fact }: { fact: FeedbackFact }) {
       className={`bg-vip-inset grid gap-x-6 gap-y-2 rounded-md px-4 py-3 text-sm ${hasHint ? 'md:grid-cols-[2fr_3fr]' : ''}`}
     >
       <div>
-        <p className="text-vip-coral text-xs font-bold tracking-wider uppercase">
+        <p className="text-vip-coral text-sm font-bold">
           {fact.topic}
           {fact.key && <KeyPill />}
         </p>

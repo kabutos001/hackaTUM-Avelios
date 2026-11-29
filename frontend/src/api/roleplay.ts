@@ -1,4 +1,5 @@
 import { API_URL } from '../lib/api-base';
+import { stripAudioTags } from '../lib/stripAudioTags';
 
 // API_URL may be relative ("/api"), so resolve it against the page first.
 const WS_URL = new URL(API_URL, window.location.href).href.replace(/^http/, 'ws');
@@ -80,11 +81,11 @@ export async function createLiveSession(
       if ('live_transcript' in data) {
         callbacks.onLiveTranscript(data.live_transcript as string);
       } else if ('ai_text_chunk' in data) {
-        callbacks.onAiTextChunk(data.ai_text_chunk as string);
+        callbacks.onAiTextChunk(stripAudioTags(data.ai_text_chunk as string));
       } else if (data.type === 'turn_complete') {
         callbacks.onTurnComplete(
           (data.user_transcript as string) ?? '',
-          (data.response_text as string) ?? ''
+          stripAudioTags((data.response_text as string) ?? '')
         );
       } else if (data.type === 'interrupted') {
         callbacks.onInterrupted();
@@ -163,4 +164,21 @@ export async function transcribeRecording(pcm: ArrayBuffer): Promise<string> {
 
   const data = (await response.json()) as { data: { text: string } };
   return data.data.text;
+}
+
+// ── Speak verbatim (dev tool) ─────────────────────────────────────────────────
+
+/** `text` exactly as typed, audio tags included, in the patient's ElevenLabs voice. */
+export async function speakVerbatim(text: string, patientId: string): Promise<Blob> {
+  const response = await fetch(`${API_URL}/roleplay/speak`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, patientId }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!response.ok) {
+    const err = (await response.json().catch(() => ({}))) as { message?: string };
+    throw new Error(err.message ?? 'Speech failed');
+  }
+  return response.blob();
 }

@@ -22,7 +22,7 @@ import Timeline from './components/Timeline';
 import { SAMPLE_ID } from './constants';
 import { SAMPLE_REPORT } from './sample';
 import type { ReportData } from './types';
-import { downloadText, interviewSpan, storyShare, transcriptText } from './utils';
+import { downloadText, storyShare, transcriptText } from './utils';
 
 export default function Feedback() {
   const navigate = useNavigate();
@@ -100,9 +100,6 @@ export default function Feedback() {
             Interview report
             <span className="text-vip-mint hidden md:inline"> · {patientName}</span>
           </>
-        }
-        right={
-          <span className="hidden md:inline">{interviewSpan(session.createdAt, messages)}</span>
         }
       />
       <main className="min-h-0 flex-1 overflow-auto">

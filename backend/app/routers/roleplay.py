@@ -1,15 +1,17 @@
 import logging
 import uuid
 
-from fastapi import APIRouter, HTTPException, Request, WebSocket
+import httpx
+from fastapi import APIRouter, HTTPException, Request, Response, WebSocket
 from google import genai
 
 from ..config import settings
 from ..db import SessionLocal
 from ..models import TrainingSession
 from ..roleplay.live import INPUT_SAMPLE_RATE, LiveRoleplay, transcribe
-from ..roleplay.openai_live import OpenAIRoleplay
+from ..roleplay.openai_live import ELEVENLABS_MODEL, OpenAIRoleplay
 from ..roleplay.patients import Patient, build_persona, get_patient
+from ..schemas import SpeakRequest
 
 logger = logging.getLogger(__name__)
 
@@ -74,18 +76,20 @@ async def roleplay_ws(websocket: WebSocket) -> None:
         session_id=session_id,
         training_session_id=training_session_id,
     )
-    persona = build_persona(patient)
     if provider == "openai":
+        # Without the key the patient keeps the OpenAI voice.
+        tts_voice = patient.elevenlabs_voice if settings.elevenlabs_api_key else None
         roleplay = OpenAIRoleplay(
             websocket,
-            persona,
+            build_persona(patient, audio_tags=bool(tts_voice)),
             voice=patient.openai_voice,
-            # Without the key the patient keeps the OpenAI voice.
-            tts_voice=patient.elevenlabs_voice if settings.elevenlabs_api_key else None,
+            tts_voice=tts_voice,
             **session,
         )
     else:
-        roleplay = LiveRoleplay(websocket, persona, voice=patient.voice, **session)
+        roleplay = LiveRoleplay(
+            websocket, build_persona(patient), voice=patient.voice, **session
+        )
     await roleplay.run()
 
 
@@ -134,3 +138,29 @@ async def roleplay_transcribe(request: Request):
 
     logger.info("[roleplay:transcribe] %d bytes PCM -> %d chars", len(pcm), len(text))
     return {"data": {"text": text}}
+
+
+# ── HTTP endpoint — speak verbatim (dev tool) ─────────────────────────────────
+
+
+@router.post("/speak")
+async def roleplay_speak(body: SpeakRequest):
+    """Say ``text`` exactly as typed, in the patient's ElevenLabs voice, as MP3.
+
+    For trying out v3 audio tags ("[sighs]") by hand; the frontend shows it in
+    dev builds only.
+    """
+    patient = get_patient(body.patient_id)
+    if patient is None or not patient.elevenlabs_voice:
+        raise HTTPException(status_code=400, detail="Patient has no ElevenLabs voice")
+    if not settings.elevenlabs_api_key:
+        raise HTTPException(status_code=500, detail="ElevenLabs API key not configured")
+    async with httpx.AsyncClient(timeout=60) as http:
+        r = await http.post(
+            f"https://api.elevenlabs.io/v1/text-to-speech/{patient.elevenlabs_voice}",
+            headers={"xi-api-key": settings.elevenlabs_api_key},
+            json={"text": body.text, "model_id": ELEVENLABS_MODEL},
+        )
+    if r.status_code != 200:
+        raise HTTPException(status_code=502, detail=f"ElevenLabs: {r.text[:300]}")
+    return Response(r.content, media_type="audio/mpeg")
