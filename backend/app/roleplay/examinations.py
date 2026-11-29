@@ -10,13 +10,25 @@ the diagnosis. A finding points somewhere only together with the history.
 """
 
 import re
-from typing import Literal, NamedTuple
+from typing import NamedTuple
 
 from pydantic import BaseModel
 
+from ..config import settings
+from .exam_images import image_for
 from .feedback import _transcript
 from .model_calls import call_json
 from .patients import Patient
+from .raw_results import (
+    GEN_SCHEMA,
+    RAW_KIND,
+    EcgGen,
+    Finding,
+    LabsGen,
+    VitalsGen,
+    labs_findings,
+    vitals_findings,
+)
 
 # Entries that interpret rather than report; dropped if the model adds them.
 _INTERPRETATION = re.compile(
@@ -62,12 +74,6 @@ CATALOG: dict[str, Exam] = {
 }
 
 
-class Finding(BaseModel):
-    label: str
-    value: str
-    flag: Literal["normal", "high", "low", "abnormal"]
-
-
 class ExamGen(BaseModel):
     findings: list[Finding]
 
@@ -76,12 +82,27 @@ def catalog() -> list[dict]:
     return [{"id": exam_id, "label": exam.label} for exam_id, exam in CATALOG.items()]
 
 
+def _trace_lines(raw: dict | None) -> str:
+    """What an earlier ECG showed beyond its printed numbers."""
+    if not raw or raw.get("kind") != "ecg":
+        return ""
+    trace = raw["trace"]
+    shifts = ", ".join(f"{s['lead']} {s['mm']:+g} mm" for s in trace["st_shift"])
+    return (
+        f"\n- Rhythm: {trace['rhythm']}"
+        f"\n- ST deviation: {shifts or 'none'}"
+        f"\n- Inverted T: {', '.join(trace['t_inverted']) or 'none'}"
+        f"\n- Pathological Q: {', '.join(trace['q_waves']) or 'none'}"
+    )
+
+
 def _contents(
     patient: Patient,
     conversation: list[dict],
     exam_id: str,
     request: str,
-    earlier: list[tuple[str, list[dict]]],
+    earlier: list[tuple[str, list[dict], dict | None]],
+    image: str | None = None,
 ) -> str:
     label, covers = CATALOG[exam_id]
     facts = "\n".join(f"- {f.topic}: {f.fact}" for f in patient.facts)
@@ -89,7 +110,8 @@ def _contents(
         "\n\n".join(
             f"### {CATALOG[e].label if e in CATALOG else e}\n"
             + "\n".join(f"- {f['label']}: {f['value']} ({f['flag']})" for f in found)
-            for e, found in earlier
+            + _trace_lines(raw)
+            for e, found, raw in earlier
         )
         or "(none)"
     )
@@ -102,7 +124,20 @@ def _contents(
         f"## Conversation so far\n\n{_transcript(conversation) or '(nothing yet)'}\n\n"
         f"## Examination\n\n{label} (in full: {covers})\n\n"
         f"## What the doctor asked for (report only this)\n\n{request or label}\n"
+        + (
+            f"\n## The image shown with this result (match it exactly)\n\n{image}\n"
+            if image
+            else ""
+        )
     )
+
+
+def _clean(findings: list[Finding]) -> list[dict]:
+    return [
+        f.model_dump()
+        for f in findings
+        if f.label.strip() and not _INTERPRETATION.search(f.label)
+    ]
 
 
 async def generate_findings(
@@ -110,19 +145,41 @@ async def generate_findings(
     conversation: list[dict],
     exam_id: str,
     request: str,
-    earlier: list[tuple[str, list[dict]]],
+    earlier: list[tuple[str, list[dict], dict | None]],
     provider: str,
-) -> list[dict]:
-    """The findings for one examination, as ``[{label, value, flag}]``."""
+) -> tuple[list[dict], dict | None]:
+    """The findings for one examination, as ``[{label, value, flag}]``, and
+    for an ECG, the vital signs or labs also the raw result (see
+    ``raw_results.py``), or ``None``."""
+    image = image_for(patient.id, exam_id)
+    kind = RAW_KIND.get(exam_id)
+    output = (settings.prompts_dir / f"examination_{kind or 'findings'}.md").read_text()
     gen = await call_json(
         provider,
         "examination",
-        _contents(patient, conversation, exam_id, request, earlier),
-        ExamGen,
+        _contents(
+            patient,
+            conversation,
+            exam_id,
+            request,
+            earlier,
+            image.description if image else None,
+        ),
+        GEN_SCHEMA[kind] if kind else ExamGen,
         thinking_budget=_THINKING_BUDGET,
+        extra_instructions=output,
     )
-    return [
-        f.model_dump()
-        for f in gen.findings
-        if f.label.strip() and not _INTERPRETATION.search(f.label)
-    ]
+    if isinstance(gen, EcgGen):
+        return _clean(gen.findings), {"kind": "ecg", "trace": gen.trace.model_dump()}
+    if isinstance(gen, VitalsGen):
+        vitals = gen.vitals.model_dump()
+        if all(v is None for v in vitals.values()):
+            raise ValueError("The vital signs came back empty")
+        return vitals_findings(gen.vitals), {"kind": "vitals", "vitals": vitals}
+    if isinstance(gen, LabsGen):
+        findings = labs_findings(gen.labs)
+        if not findings:
+            raise ValueError("The lab sheet came back empty")
+        labs = [lab.model_dump() for lab in gen.labs if lab.name.strip()]
+        return findings, {"kind": "labs", "labs": labs}
+    return _clean(gen.findings), None

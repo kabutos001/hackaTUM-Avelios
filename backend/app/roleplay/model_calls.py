@@ -23,13 +23,17 @@ async def call_json(
     contents: str,
     schema: type[BaseModel],
     thinking_budget: int = 0,
+    extra_instructions: str = "",
 ):
     """One call to the prompt ``prompts/<label>.md`` with one retry.
 
     Returns the parsed ``schema``; raises if both attempts fail.
     ``thinking_budget`` only applies to Gemini; 0 is fastest.
+    ``extra_instructions`` is appended to the prompt, e.g. the output format.
     """
     prompt = (settings.prompts_dir / f"{label}.md").read_text()
+    if extra_instructions:
+        prompt = f"{prompt}\n\n{extra_instructions}"
     for temperature in _TEMPERATURES:
         common = dict(
             system_instruction=prompt,
