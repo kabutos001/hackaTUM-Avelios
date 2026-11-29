@@ -43,3 +43,42 @@ def test_lab_flags_follow_the_reference_range():
         {"label": "CRP", "value": "48 mg/L (< 5)", "flag": "high"},
         {"label": "Leukocytes", "value": "3.1 /nL (4–10)", "flag": "low"},
     ]
+
+
+def test_garbled_characters_are_cleaned():
+    from app.roleplay.raw_results import Finding
+
+    lab = LabValue(name="Creatinine", value=75, unit="\bumol/L", low=44, high=84)
+    assert lab.unit == "µmol/L"
+    assert LabValue(name="CK-MB", value=15, unit="ug/L").unit == "µg/L"
+    assert LabValue(name="ALT", value=25, unit="U/L").unit == "U/L"
+    finding = Finding(label="Heart\x08 rate", value="88/min", flag="normal")
+    assert finding.label == "Heart rate"
+
+
+def test_the_ecg_axis_comes_from_the_trace():
+    from app.roleplay.raw_results import EcgGen, ecg_findings
+
+    gen = EcgGen.model_validate(
+        {
+            "trace": {
+                "rhythm": "sinus",
+                "heart_rate": 85,
+                "pr_ms": 160,
+                "qrs_ms": 90,
+                "qt_ms": 410,
+                "axis_deg": 60,
+                "st_shift": [],
+                "t_inverted": [],
+                "q_waves": [],
+            },
+            "findings": [
+                {"label": "Heart rate", "value": "85/min", "flag": "normal"},
+                {"label": "QRS axis", "value": "+60\b0", "flag": "normal"},
+            ],
+        }
+    )
+    assert ecg_findings(gen) == [
+        {"label": "Heart rate", "value": "85/min", "flag": "normal"},
+        {"label": "Axis", "value": "+60°", "flag": "normal"},
+    ]

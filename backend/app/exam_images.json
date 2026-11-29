@@ -70,7 +70,10 @@
       "chest_xray": "chest-xray-normal-2"
     },
     "hildegard": {
-      "chest_xray": "chest-xray-normal-2"
+      "chest_xray": "chest-xray-normal-woman"
+    },
+    "hildegard_back": {
+      "chest_xray": "chest-xray-normal-woman"
     },
     "margaret": {
       "chest_xray": "chest-xray-normal-woman"

@@ -24,6 +24,7 @@ async def call_json(
     schema: type[BaseModel],
     thinking_budget: int = 0,
     extra_instructions: str = "",
+    max_output_tokens: int = _MAX_OUTPUT_TOKENS,
 ):
     """One call to the prompt ``prompts/<label>.md`` with one retry.
 
@@ -40,7 +41,7 @@ async def call_json(
             contents=contents,
             schema=schema,
             temperature=temperature,
-            max_output_tokens=_MAX_OUTPUT_TOKENS,
+            max_output_tokens=max_output_tokens,
         )
         if provider == "openai":
             client = AsyncOpenAI(api_key=settings.openai_api_key)

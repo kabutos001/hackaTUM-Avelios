@@ -13,6 +13,6 @@ Rules:
 - Reflect the patient's known conditions and habits where they would show (for example a known high blood pressure, or a long smoking history).
 - No entry called impression, summary, conclusion, interpretation or assessment.
 - Keep it short. A `value` is a few words or a number, not a sentence. Fold normal findings the doctor did not specifically ask about into one entry ("Rest of the examination": "unremarkable").
-- Use English and standard units, written with their proper symbols (°C, µmol/L).
+- Use English and standard units. Write every string in plain ASCII: "u" for micro (umol/L, ug/L), a hyphen for ranges (13.5-17.5), no degree sign or other special characters. The screen adds the proper symbols.
 
 The output format follows.

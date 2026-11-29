@@ -9,16 +9,31 @@ feedback and later examinations use are derived here from the same numbers,
 so the two never disagree.
 """
 
-from typing import Literal
+import re
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel
+
+# Gemini garbles non-ASCII characters in JSON strings: "+60°" came back as
+# "+60\b0" (a backspace, shown as "+600") and "µmol/L" with a stray control
+# character (2026-11-29). The prompts ask for plain ASCII; this removes what
+# still slips through and puts the micro sign back.
+_CONTROL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")
+_ASCII_MICRO = re.compile(r"(?<![A-Za-z])u(?=(?:mol|g|L|l)(?:/|\b))")
+
+
+def plain(text: str) -> str:
+    return _ASCII_MICRO.sub("µ", _CONTROL.sub("", text)).strip()
+
+
+Text = Annotated[str, AfterValidator(plain)]
 
 
 class Finding(BaseModel):
     """One line of a written result, as the screen and the feedback use it."""
 
-    label: str
-    value: str
+    label: Text
+    value: Text
     flag: Literal["normal", "high", "low", "abnormal"]
 
 
@@ -64,9 +79,9 @@ class VitalsGen(BaseModel):
 
 
 class LabValue(BaseModel):
-    name: str
+    name: Text
     value: float
-    unit: str
+    unit: Text
     low: float | None = None
     high: float | None = None
 
@@ -146,6 +161,25 @@ def vitals_findings(vitals: Vitals) -> list[dict]:
             }
         )
     return found
+
+
+_AXIS = re.compile(r"axis", re.IGNORECASE)
+# Normal QRS axis in adults, in degrees.
+_AXIS_NORMAL = (-30, 90)
+
+
+def ecg_findings(gen: EcgGen) -> list[dict]:
+    """The printed ECG values, with the axis taken from the trace: the model
+    writes it with a degree sign, which is what Gemini garbles."""
+    axis = gen.trace.axis_deg
+    low, high = _AXIS_NORMAL
+    return [f.model_dump() for f in gen.findings if not _AXIS.search(f.label)] + [
+        {
+            "label": "Axis",
+            "value": f"{axis:+d}°",
+            "flag": "normal" if low <= axis <= high else "abnormal",
+        }
+    ]
 
 
 def labs_findings(labs: list[LabValue]) -> list[dict]:

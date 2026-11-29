@@ -26,6 +26,7 @@ from .raw_results import (
     Finding,
     LabsGen,
     VitalsGen,
+    ecg_findings,
     labs_findings,
     vitals_findings,
 )
@@ -37,6 +38,9 @@ _INTERPRETATION = re.compile(
 
 # Some reasoning keeps the values consistent with each other and the case.
 _THINKING_BUDGET = 512
+# Gemini counts the reasoning against the output cap, and a full lab sheet of
+# 25 values is about 1000 tokens: at 1500 it was cut off mid-JSON (2026-11-29).
+_MAX_OUTPUT_TOKENS = 3000
 
 
 class Exam(NamedTuple):
@@ -63,8 +67,10 @@ CATALOG: dict[str, Exam] = {
     "large_blood_count": Exam(
         "Large blood count",
         "full blood count with differential, plus electrolytes, creatinine, "
-        "glucose, liver enzymes, CRP and other markers a clinician would order "
-        "for this presentation",
+        "glucose, liver enzymes, CRP and the specific markers a clinician would "
+        "order for this presentation (for example cardiac troponin and CK for "
+        "chest, arm or upper abdominal discomfort, lipase for upper abdominal "
+        "pain); never leave those out",
     ),
     "ultrasound": Exam(
         "Ultrasound", "bedside ultrasound of the region relevant to the complaint"
@@ -168,9 +174,11 @@ async def generate_findings(
         GEN_SCHEMA[kind] if kind else ExamGen,
         thinking_budget=_THINKING_BUDGET,
         extra_instructions=output,
+        max_output_tokens=_MAX_OUTPUT_TOKENS,
     )
     if isinstance(gen, EcgGen):
-        return _clean(gen.findings), {"kind": "ecg", "trace": gen.trace.model_dump()}
+        found = [f for f in ecg_findings(gen) if not _INTERPRETATION.search(f["label"])]
+        return found, {"kind": "ecg", "trace": gen.trace.model_dump()}
     if isinstance(gen, VitalsGen):
         vitals = gen.vitals.model_dump()
         if all(v is None for v in vitals.values()):

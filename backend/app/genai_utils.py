@@ -74,7 +74,10 @@ async def generate_json(
     elapsed = time.monotonic() - started
     usage = getattr(response, "usage_metadata", None)
     raw_text = (response.text or "").strip()
-    output_tokens = getattr(usage, "candidates_token_count", None) or 0
+    # Reasoning tokens count against the cap too.
+    output_tokens = (getattr(usage, "candidates_token_count", None) or 0) + (
+        getattr(usage, "thoughts_token_count", None) or 0
+    )
     logger.info(
         "[genai] %s call — %.1fs, temp=%.2f, prompt_tokens=%s, output_tokens=%s, "
         "raw_chars=%d",

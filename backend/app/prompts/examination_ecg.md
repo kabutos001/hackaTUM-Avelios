@@ -14,4 +14,4 @@ The student sees a 12-lead ECG drawn from your parameters and has to read it. Re
 
 Lead names are exactly: I, II, III, aVR, aVL, aVF, V1, V2, V3, V4, V5, V6.
 
-`findings`, the measured values as the machine prints them above the trace: a list of 3 to 6 entries with `label`, `value` and `flag` (`normal`, `high`, `low` or `abnormal`), e.g. "Heart rate": "88/min", "PR": "160 ms", "QRS": "92 ms", "QTc": "410 ms", "Axis": "+45°". Numbers only, no description of ST segments or waves, no interpretation: reading the trace is the student's job.
+`findings`, the measured values as the machine prints them above the trace: a list of 3 to 5 entries with `label`, `value` and `flag` (`normal`, `high`, `low` or `abnormal`), e.g. "Heart rate": "88/min", "PR": "160 ms", "QRS": "92 ms", "QTc": "410 ms". Leave out the axis: it is printed from `axis_deg`. Numbers only, no description of ST segments or waves, no interpretation: reading the trace is the student's job.
