@@ -2,7 +2,6 @@ import FeatherIcon from '../../../components/FeatherIcon';
 import type { PatientCard } from '../../../types/api';
 import type { StageStatus } from '../types';
 import type { AudioQueue } from '../utils';
-import PatientRecord from './PatientRecord';
 import StageAvatar from './StageAvatar';
 import StagePhoto from './StagePhoto';
 import VoiceWaveform from './VoiceWaveform';
@@ -36,13 +35,6 @@ export default function PatientStage({ patient, status, audioQueueRef }: Patient
           className="h-9"
         />
       </div>
-
-      {/* What is said is heard, not shown: the student has to listen. */}
-      {patient && (
-        <div className="mt-3 flex w-full shrink-0 justify-center">
-          <PatientRecord patient={patient} />
-        </div>
-      )}
     </section>
   );
 }
