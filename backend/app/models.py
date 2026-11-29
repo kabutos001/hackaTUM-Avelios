@@ -149,6 +149,10 @@ class TrainingSessionExamination(Base):
     request: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
     # What the screen shows: [{"label", "value", "flag"}].
     findings: Mapped[list] = mapped_column(JSONB, nullable=False)
+    # What the instrument shows, for the student to read themselves:
+    # {"kind": "ecg", "trace": {...}}, {"kind": "vitals", "vitals": {...}} or
+    # {"kind": "labs", "labs": [...]}. None for exams reported in words only.
+    raw: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

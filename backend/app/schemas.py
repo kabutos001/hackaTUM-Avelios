@@ -89,11 +89,22 @@ class ExaminationFinding(BaseModel):
     flag: Literal["normal", "high", "low", "abnormal"]
 
 
+class ExaminationImage(BaseModel):
+    # What the student sees; the image's description stays on the server.
+    url: str
+    author: str
+    license: str
+    source: str
+
+
 class ExaminationResponse(BaseModel):
     exam: str
     label: str
     request: str
     findings: list[ExaminationFinding]
+    # The ECG trace, vitals monitor or lab sheet; see roleplay/raw_results.py.
+    raw: dict | None = None
+    image: ExaminationImage | None = None
     createdAt: str
 
 

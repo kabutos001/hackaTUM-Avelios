@@ -46,6 +46,20 @@ marin, sage, shimmer, verse.
 - Write numbers exactly ("twenty a day for thirty years").
 - Give the fact, not a line to say.
 
+## Examination images
+
+X-ray, ultrasound and CT can show a real image instead of only a written result. The
+images and which patient gets which are in `backend/app/exam_images.json`, not in the
+patient file: the patient's prompt is built from the patient file, and a patient told
+what their scan shows would say it.
+
+To add one: put the file in `frontend/public/exams/`, add an entry under `images`
+(`file`, a `description` of what it shows for the findings model, `author`, `license`,
+`source`, `reviewed`), and map it under `patients` → patient id → exam id. Use openly
+licensed images only (CC0 / CC BY / CC BY-SA); the credit line is shown under the image.
+Set `reviewed: true` once someone with medical training has checked the image against
+its description. An exam without an image keeps its written result.
+
 ## Trying a patient without the app
 
 With the backend running, from `backend/`:

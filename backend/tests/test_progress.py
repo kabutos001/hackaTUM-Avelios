@@ -35,10 +35,20 @@ def test_progress_prompt_never_sees_the_case():
 
 def test_examination_prompt_holds_the_case_and_the_request():
     patient = load_patients()[0]
-    earlier = [("vitals", [{"label": "BP", "value": "150/90", "flag": "high"}])]
-    text = _contents(patient, [], "ecg", "rhythm strip", earlier)
+    trace = {
+        "rhythm": "sinus",
+        "st_shift": [{"lead": "III", "mm": 2.0}],
+        "t_inverted": [],
+        "q_waves": [],
+    }
+    earlier = [
+        ("vitals", [{"label": "BP", "value": "150/90", "flag": "high"}], None),
+        ("ecg", [], {"kind": "ecg", "trace": trace}),
+    ]
+    text = _contents(patient, [], "small_blood_count", "haemoglobin", earlier)
     assert patient.diagnosis in text
     assert "150/90" in text
-    assert CATALOG["ecg"].label in text
-    assert "rhythm strip" in text
+    assert "III +2 mm" in text
+    assert CATALOG["small_blood_count"].label in text
+    assert "haemoglobin" in text
     assert [item["id"] for item in catalog()] == list(CATALOG)

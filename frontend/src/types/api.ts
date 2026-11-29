@@ -146,6 +146,68 @@ export interface ExaminationFinding {
   flag: FindingFlag;
 }
 
+export type EcgLead =
+  | 'I'
+  | 'II'
+  | 'III'
+  | 'aVR'
+  | 'aVL'
+  | 'aVF'
+  | 'V1'
+  | 'V2'
+  | 'V3'
+  | 'V4'
+  | 'V5'
+  | 'V6';
+
+/** The parameters of a 12-lead ECG; the browser draws the trace from them. */
+export interface EcgTrace {
+  rhythm: 'sinus' | 'atrial_fibrillation';
+  heart_rate: number;
+  pr_ms: number;
+  qrs_ms: number;
+  qt_ms: number;
+  axis_deg: number;
+  /** ST deviation in mm; positive is elevation. */
+  st_shift: { lead: EcgLead; mm: number }[];
+  t_inverted: EcgLead[];
+  q_waves: EcgLead[];
+}
+
+/** Only what the doctor asked for is filled in. */
+export interface VitalsReading {
+  systolic: number | null;
+  diastolic: number | null;
+  heart_rate: number | null;
+  respiratory_rate: number | null;
+  spo2: number | null;
+  temperature: number | null;
+}
+
+export interface LabValue {
+  name: string;
+  value: number;
+  unit: string;
+  low: number | null;
+  high: number | null;
+}
+
+/** What the instrument shows, for the student to read themselves. */
+export type ExaminationRaw =
+  | { kind: 'ecg'; trace: EcgTrace }
+  | { kind: 'vitals'; vitals: VitalsReading }
+  | { kind: 'labs'; labs: LabValue[] };
+
+/** A real image (X-ray, ultrasound, CT) the student reads themselves. */
+export interface ExaminationImage {
+  /** Served by the frontend, e.g. "/exams/ct-appendicitis.jpg". */
+  url: string;
+  author: string;
+  license: string;
+  /** The page the image comes from, for the credit line. */
+  source: string;
+}
+
 export interface Examination {
   /** The catalogue id, e.g. "ecg". */
   exam: string;
@@ -153,6 +215,9 @@ export interface Examination {
   /** What the doctor asked for; the findings cover only this. */
   request: string;
   findings: ExaminationFinding[];
+  /** The ECG trace, vitals monitor or lab sheet; null for exams in words only. */
+  raw: ExaminationRaw | null;
+  image: ExaminationImage | null;
   createdAt: string;
 }
 

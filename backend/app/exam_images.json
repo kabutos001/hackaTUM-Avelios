@@ -1,0 +1,87 @@
+{
+  "images": {
+    "chest-xray-normal-young-woman": {
+      "file": "/exams/chest-xray-normal-young-woman.jpg",
+      "description": "PA chest radiograph of a young woman. Normal: clear lungs, normal heart size and mediastinum, sharp costophrenic angles, no effusion, no pneumothorax.",
+      "author": "Mikael Häggström",
+      "license": "CC0",
+      "source": "https://commons.wikimedia.org/wiki/File:Normal_posteroanterior_(PA)_chest_radiograph_(X-ray).jpg",
+      "reviewed": false
+    },
+    "chest-xray-normal-1": {
+      "file": "/exams/chest-xray-normal-1.jpg",
+      "description": "Standard PA erect chest radiograph of an adult. Normal anatomy: clear lungs, normal heart size, normal mediastinum and diaphragm.",
+      "author": "Ptrump16",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Chest_X-ray.jpg",
+      "reviewed": false
+    },
+    "chest-xray-normal-2": {
+      "file": "/exams/chest-xray-normal-2.jpg",
+      "description": "PA chest radiograph of an adult. Normal: clear lungs, normal heart size, normal hila and mediastinum, sharp costophrenic angles.",
+      "author": "Stillwaterising",
+      "license": "CC0",
+      "source": "https://commons.wikimedia.org/wiki/File:Chest_Xray_PA_3-8-2010.png",
+      "reviewed": false
+    },
+    "chest-xray-normal-woman": {
+      "file": "/exams/chest-xray-normal-woman.jpg",
+      "description": "PA chest radiograph of an adult woman, breast shadows visible. Normal: clear lungs, normal heart size and mediastinum.",
+      "author": "Yale Rosen",
+      "license": "CC BY-SA 2.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Normal_PA_chest_x-ray_(5414485536).jpg",
+      "reviewed": false
+    },
+    "chest-xray-congestion": {
+      "file": "/exams/chest-xray-congestion.jpg",
+      "description": "PA chest radiograph of an elderly man with congestive heart failure: signs of pulmonary venous congestion with Kerley B lines.",
+      "author": "Mikael Häggström",
+      "license": "CC0",
+      "source": "https://commons.wikimedia.org/wiki/File:Chest_radiograph_of_a_lung_with_Kerley_B_lines.jpg",
+      "reviewed": false
+    },
+    "ultrasound-appendicitis": {
+      "file": "/exams/ultrasound-appendicitis.jpg",
+      "description": "Ultrasound of the right lower quadrant, labelled by its author as acute appendicitis: an inflamed appendix (as a typical finding: diameter over 6 mm, not compressible, surrounding echogenic fat).",
+      "author": "Borbély Márton",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Appendicitis_ultrasound.png",
+      "reviewed": false
+    },
+    "ultrasound-appendix-normal": {
+      "file": "/exams/ultrasound-appendix-normal.jpg",
+      "description": "Ultrasound of the right lower quadrant: a thin, compressible appendix, no wall thickening, no free fluid, no inflamed fat. Normal.",
+      "author": "Mikael Häggström",
+      "license": "CC0",
+      "source": "https://commons.wikimedia.org/wiki/File:Ultrasonography_of_a_normal_appendix.jpg",
+      "reviewed": false
+    },
+    "ct-appendicitis": {
+      "file": "/exams/ct-appendicitis.jpg",
+      "description": "Non-contrast CT of the abdomen and pelvis in three planes, labelled by its author as a hyperdense appendix pointing to acute appendicitis in the right lower quadrant.",
+      "author": "Hellerhoff",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Hyperdense_Appendix_in_der_nativen_CT_als_Hinweis_auf_Appendicitis_11W_-_CT_-_001.jpg",
+      "reviewed": false
+    }
+  },
+  "patients": {
+    "frank": {
+      "chest_xray": "chest-xray-normal-2"
+    },
+    "hildegard": {
+      "chest_xray": "chest-xray-normal-2"
+    },
+    "margaret": {
+      "chest_xray": "chest-xray-normal-woman"
+    },
+    "maya": {
+      "chest_xray": "chest-xray-normal-young-woman",
+      "ultrasound": "ultrasound-appendicitis",
+      "ct": "ct-appendicitis"
+    },
+    "thomas": {
+      "chest_xray": "chest-xray-normal-1"
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import FeatherIcon from '../../../components/FeatherIcon';
 import type { Examination } from '../../../types/api';
 import { DEFAULT_EXAM_ICON, EXAM_ICON } from '../constants';
-import ExamFindings from './ExamFindings';
+import ExamResultBody from './ExamResultBody';
 
 interface ExamResultDialogProps {
   exam: Examination;
@@ -18,7 +18,7 @@ export default function ExamResultDialog({ exam, onClose }: ExamResultDialogProp
       <div
         role="dialog"
         aria-label={`${exam.label} result`}
-        className="border-vip-line bg-vip-panel max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-2xl border p-7 shadow-2xl"
+        className={`border-vip-line bg-vip-panel max-h-[80vh] w-full overflow-y-auto rounded-2xl border p-7 shadow-2xl ${exam.raw?.kind === 'ecg' ? 'max-w-4xl' : 'max-w-lg'}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3">
@@ -40,7 +40,7 @@ export default function ExamResultDialog({ exam, onClose }: ExamResultDialogProp
           <p className="text-vip-muted mt-1 text-sm">You asked for: {exam.request}</p>
         )}
         <div className="text-sm">
-          <ExamFindings findings={exam.findings} />
+          <ExamResultBody exam={exam} />
         </div>
         <button
           onClick={onClose}

@@ -12,6 +12,7 @@ from ..models import (
     TrainingSessionMessage,
     TrainingSessionReport,
 )
+from ..roleplay.exam_images import image_for
 from ..roleplay.examinations import CATALOG, catalog, generate_findings
 from ..roleplay.feedback import generate_feedback
 from ..roleplay.patients import Patient, get_patient
@@ -20,6 +21,7 @@ from ..roleplay.store import load_conversation_history, upsert_report
 from ..schemas import (
     ApiResponse,
     CreateTrainingSessionRequest,
+    ExaminationImage,
     ExaminationRequest,
     ExaminationResponse,
     ExaminationsResponse,
@@ -190,13 +192,27 @@ async def get_live_progress(session_id: str, db: Session = Depends(get_db)):
     return {"data": payload}
 
 
-def _examination_to_response(row: TrainingSessionExamination) -> ExaminationResponse:
+def _examination_to_response(
+    row: TrainingSessionExamination, patient_id: str | None
+) -> ExaminationResponse:
     label = CATALOG[row.exam].label if row.exam in CATALOG else row.exam
+    image = image_for(patient_id, row.exam) if patient_id else None
     return ExaminationResponse(
         exam=row.exam,
         label=label,
         request=row.request,
         findings=row.findings,
+        raw=row.raw,
+        image=(
+            ExaminationImage(
+                url=image.file,
+                author=image.author,
+                license=image.license,
+                source=image.source,
+            )
+            if image
+            else None
+        ),
         createdAt=to_iso_utc(row.created_at),
     )
 
@@ -215,12 +231,13 @@ def _examinations(db: Session, session_id: str) -> list[TrainingSessionExaminati
 )
 def list_examinations(session_id: str, db: Session = Depends(get_db)):
     """What can be requested, with costs, and what already was, with findings."""
-    _get_session_or_404(session_id, db)
+    session = _get_session_or_404(session_id, db)
     return {
         "data": {
             "catalog": catalog(),
             "requested": [
-                _examination_to_response(r) for r in _examinations(db, session_id)
+                _examination_to_response(r, session.patient_id)
+                for r in _examinations(db, session_id)
             ],
         }
     }
@@ -249,12 +266,12 @@ async def request_examination(
         raise HTTPException(status_code=409, detail="Already requested")
 
     try:
-        findings = await generate_findings(
+        findings, raw = await generate_findings(
             patient,
             load_conversation_history(session_id),
             body.exam,
             body.request.strip(),
-            [(r.exam, r.findings) for r in earlier],
+            [(r.exam, r.findings, r.raw) for r in earlier],
             session.provider,
         )
     except Exception as exc:
@@ -268,6 +285,7 @@ async def request_examination(
         exam=body.exam,
         request=body.request.strip(),
         findings=findings,
+        raw=raw,
     )
     db.add(row)
     try:
@@ -277,7 +295,7 @@ async def request_examination(
         db.rollback()
         row = next(r for r in _examinations(db, session_id) if r.exam == body.exam)
     db.refresh(row)
-    return {"data": _examination_to_response(row)}
+    return {"data": _examination_to_response(row, session.patient_id)}
 
 
 @router.post("/{session_id}/feedback", response_model=ApiResponse[dict])

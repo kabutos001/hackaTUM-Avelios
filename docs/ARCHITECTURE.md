@@ -33,6 +33,8 @@ backend/app/
   roleplay/guard.py           Cuts the model's "not medical advice" note
   roleplay/examinations.py    Exam catalogue and generated findings
   roleplay/progress.py        Which exams the student has asked for
+  roleplay/exam_images.py     Real images for X-ray, ultrasound, CT (exam_images.json)
+  roleplay/raw_results.py     ECG trace, vitals and lab numbers the student reads
   roleplay/feedback.py        The two feedback calls and the report
   roleplay/store.py           Messages and feedback rows
   routers/                    HTTP and WebSocket endpoints only
@@ -154,6 +156,18 @@ reply the `/progress` call, which sees the conversation but not the case, return
 exams the student explicitly asked for and what exactly. Findings are generated for just
 that from the facts, the diagnosis and earlier findings, and stored once per exam and
 session. The server does not re-check that an exam was unlocked.
+
+ECG, vital signs and blood counts come back raw (`raw` column): the model gives the ECG's
+parameters (rhythm, rate, intervals, axis, ST shift per lead, T inversion, Q waves) and the
+browser draws a 12-lead trace from them (`components/EcgChart`); vitals show on a monitor
+and labs on a lab sheet. Only what the doctor asked for is filled in. For vitals and labs
+the written findings are derived from the same numbers in `raw_results.py`; the output
+format per kind is `prompts/examination_<kind>.md`.
+
+Imaging exams can carry a real, openly licensed image (`app/exam_images.json`, files in
+`frontend/public/exams/`). The findings model gets the image's description so the report
+matches it; the student sees the image first and opens the written report on request.
+The library is never read by the patient prompt, so the patient cannot give a result away.
 
 The student's notes on the interview screen live in `localStorage` only.
 
