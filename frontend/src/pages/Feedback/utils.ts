@@ -22,21 +22,6 @@ export function keyFirst(facts: FeedbackFact[]): FeedbackFact[] {
   return [...facts].sort((a, b) => Number(b.key) - Number(a.key));
 }
 
-/** "11 min 24 s · 28 Nov, 14:08": from the session's start to the last saved turn,
- *  the same span the report's timeline covers. */
-export function interviewSpan(
-  startedAt: string,
-  messages: TrainingSessionMessage[]
-): string | null {
-  if (messages.length === 0) return null;
-  const start = new Date(startedAt);
-  const end = new Date(messages[messages.length - 1].createdAt);
-  const seconds = Math.round((end.getTime() - start.getTime()) / 1000);
-  const day = start.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  const time = start.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  return `${Math.floor(seconds / 60)} min ${seconds % 60} s · ${day}, ${time}`;
-}
-
 /** Split off the first sentence, so it can be set in bold. */
 export function splitLead(text: string): [string, string] {
   const end = text.search(/[.!?]\s/);

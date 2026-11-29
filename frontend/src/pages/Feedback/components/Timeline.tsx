@@ -67,7 +67,6 @@ export default function Timeline({ timeline, className }: TimelineProps) {
           <PhaseLegend key={i} phase={phase} />
         ))}
       </ul>
-      <p className="mt-5 text-sm leading-relaxed">{timeline.comment}</p>
     </section>
   );
 }

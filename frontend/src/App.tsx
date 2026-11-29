@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router';
 
+// import TtsPlayground from './components/TtsPlayground';
 import Diagnosis from './pages/Diagnosis';
 import Feedback from './pages/Feedback';
 import Home from './pages/Home';
@@ -18,6 +19,9 @@ function App() {
           <Route path="/session/:trainingSessionId/feedback" element={<Feedback />} />
         </Routes>
       </div>
+      {/* Hidden: a corner panel to try ElevenLabs audio tags by hand. To bring it
+          back, uncomment this and the import above. */}
+      {/* {import.meta.env.DEV && <TtsPlayground />} */}
     </BrowserRouter>
   );
 }

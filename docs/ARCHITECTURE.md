@@ -140,7 +140,10 @@ the patient prompt, run `scripts/boilerplate_check.py`.
   no speech, the turn is dropped.
 - **ElevenLabs.** If the patient has an `elevenlabs_voice` and `ELEVENLABS_API_KEY` is
   set, Realtime returns text only and `_speak` sends the finished reply to ElevenLabs
-  (`eleven_flash_v2_5`, 24 kHz PCM). If that fails, the reply still appears as text.
+  (`eleven_v3`, 24 kHz PCM). If that fails, the reply still appears as text. For these
+  sessions the prompt also gets `prompts/audio_tags.md`, so the patient writes v3 audio
+  tags (`[sighs]`, `[inhales deeply]`) that ElevenLabs performs instead of reading out;
+  the frontend hides them in the transcript (`lib/stripAudioTags.ts`).
 - **Cost.** Every OpenAI call logs a `[cost]` line; prices are hard-coded in
   `app/costs.py`. The running total is in `backend/openai_spend.json` (git-ignored;
   delete it to reset).

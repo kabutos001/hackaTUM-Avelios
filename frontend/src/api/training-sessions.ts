@@ -1,4 +1,5 @@
 import { API_URL, handleResponse } from '../lib/api-base';
+import { stripAudioTags } from '../lib/stripAudioTags';
 import type {
   ApiResponse,
   CreateTrainingSessionRequest,
@@ -55,7 +56,7 @@ export async function getTrainingSessionMessages(
 ): Promise<TrainingSessionMessage[]> {
   const response = await fetch(`${API_URL}/training-sessions/${sessionId}/messages`);
   const result = await handleResponse<ApiResponse<TrainingSessionMessage[]>>(response);
-  return result.data;
+  return result.data.map((m) => (m.role === 'ai' ? { ...m, text: stripAudioTags(m.text) } : m));
 }
 
 export async function getTrainingSessionReport(

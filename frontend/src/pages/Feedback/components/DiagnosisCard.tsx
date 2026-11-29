@@ -12,7 +12,7 @@ export default function DiagnosisCard({ feedback, className }: DiagnosisCardProp
       <div className="flex flex-wrap items-center gap-3">
         <h2 className={EYEBROW}>Diagnosis</h2>
         <span
-          className={`rounded px-2.5 py-1 text-xs font-bold tracking-wide uppercase ${VERDICT_CLASSES[feedback.diagnosisVerdict]}`}
+          className={`rounded px-2.5 py-1 text-xs font-bold ${VERDICT_CLASSES[feedback.diagnosisVerdict]}`}
         >
           {VERDICT_LABEL[feedback.diagnosisVerdict]}
         </span>
